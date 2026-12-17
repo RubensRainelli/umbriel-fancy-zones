@@ -1,0 +1,110 @@
+# Manifest Noctalia — plugin umbriel-fz/zones
+# Overlay e editor delle zone per "Noctalia-Umbriel FancyZones".
+#
+# plugin_api = 61: livello scelto (documentato), copre tutte le capacità usate:
+#   - 22 require("./transport.luau")     (moduli .luau relativi)
+#   - 31 noctalia.getColor(role)          (theming live)
+#   - 36 entry [[layer]] + noctalia.layer.show/hide/configure + layer.render
+#   - 39 noctalia.osd.show               (indicatore cambio layout)
+#   - 52 translateX/translateY sui nodi ui.* (posizionamento assoluto delle zone)
+# Il minimo tecnico sarebbe 52; 61 è il livello più recente introdotto in
+# Noctalia 5.8.0 (selectAll su ui.input). Noctalia 5.8.0 supporta API 3..63,
+# quindi 61 è compatibile. Nota: focus/frameVisible su ui.input (key sink
+# dell'editor) sono API base/27, non richiedono il livello 61.
+#
+# NOTE architetturali (workaround documentati in README.md):
+# - Il runtime Luau di Noctalia 5.8.0 NON espone API socket (né UNIX né TCP):
+#   il transport plugin→daemon è una mailbox su file (vedi transport.luau).
+# - Una [[layer]] nascosta non ha runtime e non può ricevere eventi IPC:
+#   l'entry [[service]] "bridge" (sempre viva) riceve gli eventi dal daemon
+#   (noctalia msg plugin umbriel-fz/zones:bridge all <event> <payload>),
+#   mostra/nasconde le layer e inoltra i payload via noctalia.state.
+# - Il manifest v5.8.0 NON supporta campi per link/repository/homepage
+#   (verificato sulla doc ufficiale e nelle stringhe del binario): il link
+#   alla pagina del plugin è dichiarato nel README.md (la pagina del plugin
+#   nello store Noctalia renderizza il README). La voce "impostazioni" esiste
+#   perché il manifest dichiara uno schema [[setting]] (vedi sotto).
+# - La widget bar usa solo API base (barWidget.setGlyph/setTooltip,
+#   noctalia.togglePanel); il pannello usa ui.segmented (plugin_api 60) e
+#   noctalia.umbriel.action (plugin_api 45): il livello 61 già dichiarato
+#   li copre entrambi, quindi plugin_api resta 61.
+id                    = "umbriel-fz/zones"
+name                  = "Umbriel FancyZones"
+version               = "1.0.0"
+plugin_api            = 61
+author                = "umbriel-fz"
+license               = "LicenseRef-PEFL-1.0"
+icon                  = "layout"
+description           = "Overlay delle zone e editor interattivo per il daemon umbriel-fz (FancyZones su Umbriel)."
+tags                  = ["umbriel", "zones", "fancyzones", "tiling"]
+
+# Impostazione a livello plugin: fa esistere la voce "impostazioni" del
+# plugin in Settings → Plugins (ingranaggio sulla riga del plugin) ed è
+# letta dal bridge via noctalia.getConfig. Richiede translations/en.json
+# (etichette/descrizioni sono sempre chiavi di traduzione).
+[[setting]]
+key             = "osd_on_layout_change"
+type            = "bool"
+label_key       = "settings.osd_on_layout_change.label"
+description_key = "settings.osd_on_layout_change.description"
+default         = true
+
+# Layer overlay delle zone: lazy (visible=false), full-screen su tutti gli output.
+# click_through=true di default (modalità display); in modalità interattiva il
+# bridge chiama noctalia.layer.configure("overlay", { clickThrough = false }).
+[[layer]]
+id            = "overlay"
+entry         = "overlay.luau"
+layer         = "overlay"
+anchors       = ["top", "bottom", "left", "right"]
+click_through = true
+output        = "all"
+visible       = false
+keyboard      = "none"
+
+# Layer editor interattivo: click_through=false, tastiera on_demand
+# (Umbriel focusa la layer quando appare).
+[[layer]]
+id            = "editor"
+entry         = "editor.luau"
+layer         = "overlay"
+anchors       = ["top", "bottom", "left", "right"]
+click_through = false
+keyboard      = "on_demand"
+output        = "all"
+visible       = false
+
+# Service persistente: unico entry "sempre vivo" del plugin. Riceve gli eventi
+# push del daemon via `noctalia msg plugin umbriel-fz/zones:bridge all <event> <payload>`,
+# mostra/nasconde le layer e inoltra i payload alle layer via noctalia.state.
+# Necessario perché una layer nascosta non ha runtime e non può ricevere IPC.
+[[service]]
+id    = "bridge"
+entry = "bridge.luau"
+
+# Widget bar: glyph statica "layout" (Tabler, verificata in
+# /usr/share/noctalia/assets/fonts/tabler.json). Al click apre il pannello
+# "zones-panel" qui sotto. Nessun stato nel widget: le operazioni con stato
+# passano dal daemon (mailbox) dal lato del pannello.
+# Per mostrarla nella barra l'utente deve aggiungerla alla sua configurazione:
+#   [widget.zones]
+#   type = "umbriel-fz/zones:zones"
+#   [bar.default] end = [ ..., "zones" ]
+[[widget]]
+id    = "zones"
+entry = "widget.luau"
+
+# Pannello di controllo aperto dal widget: selezione layout del workspace
+# attuale (layout.apply), preset di default (layout.apply globale), modalità
+# workspace (noctalia.umbriel.action workspace-set-layout) ed editor visuale
+# (editor.open). height = "content" + max_height richiedono plugin_api 42
+# (coperto dal 61 dichiarato).
+[[panel]]
+id              = "zones-panel"
+entry           = "panel.luau"
+width           = 420
+height          = "content"
+max_height      = 680
+placement       = "attached"
+position        = "auto"
+open_near_click = true

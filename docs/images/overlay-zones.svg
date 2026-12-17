@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 520" font-family="sans-serif">
+  <rect width="800" height="520" fill="#f8fafc"/>
+  <text x="400" y="34" text-anchor="middle" font-size="18" font-weight="bold" fill="#1e293b">Zone overlay</text>
+
+  <rect x="90" y="60" width="620" height="390" rx="14" fill="#334155"/>
+  <rect x="105" y="75" width="590" height="345" rx="6" fill="#f1f5f9"/>
+  <rect x="360" y="452" width="80" height="10" rx="4" fill="#334155"/>
+
+  <rect x="115" y="85" width="280" height="157" rx="8" fill="#6366f1" fill-opacity="0.12" stroke="#6366f1" stroke-width="2" stroke-dasharray="6 4"/>
+  <rect x="405" y="85" width="280" height="157" rx="8" fill="#6366f1" fill-opacity="0.12" stroke="#6366f1" stroke-width="2" stroke-dasharray="6 4"/>
+  <rect x="115" y="252" width="280" height="157" rx="8" fill="#6366f1" fill-opacity="0.12" stroke="#6366f1" stroke-width="2" stroke-dasharray="6 4"/>
+  <rect x="405" y="252" width="280" height="157" rx="8" fill="#6366f1" fill-opacity="0.12" stroke="#6366f1" stroke-width="2" stroke-dasharray="6 4"/>
+
+  <rect x="140" y="100" width="230" height="110" rx="6" fill="#3b82f6" fill-opacity="0.9"/>
+  <line x1="140" y1="122" x2="370" y2="122" stroke="#1d4ed8" stroke-width="2"/>
+  <circle cx="152" cy="111" r="4" fill="#ffffff" fill-opacity="0.8"/>
+  <circle cx="164" cy="111" r="4" fill="#ffffff" fill-opacity="0.8"/>
+  <text x="255" y="162" text-anchor="middle" font-size="14" font-weight="bold" fill="#ffffff">Window</text>
+  <text x="255" y="232" text-anchor="middle" font-size="15" font-weight="bold" fill="#4338ca">Zone 1</text>
+
+  <text x="545" y="170" text-anchor="middle" font-size="15" font-weight="bold" fill="#4338ca">Zone 2</text>
+  <text x="255" y="337" text-anchor="middle" font-size="15" font-weight="bold" fill="#4338ca">Zone 3</text>
+  <text x="545" y="337" text-anchor="middle" font-size="15" font-weight="bold" fill="#4338ca">Zone 4</text>
+
+  <text x="400" y="492" text-anchor="middle" font-size="14" fill="#64748b">Snap: Mod+Shift+1 … 4 · Cycle: Mod+Page_Up / Mod+Page_Down · Toggle overlay: Mod+Shift+Space</text>
+</svg>

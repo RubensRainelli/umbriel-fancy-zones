@@ -1,0 +1,47 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 380" font-family="sans-serif">
+  <defs>
+    <marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#64748b"/>
+    </marker>
+  </defs>
+  <rect width="1000" height="380" fill="#f8fafc"/>
+  <text x="500" y="34" text-anchor="middle" font-size="18" font-weight="bold" fill="#1e293b">Installation in four steps</text>
+
+  <rect x="25" y="70" width="205" height="190" rx="12" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.5"/>
+  <circle cx="55" cy="100" r="16" fill="#6366f1"/>
+  <text x="55" y="106" text-anchor="middle" font-size="16" font-weight="bold" fill="#ffffff">1</text>
+  <text x="127" y="150" text-anchor="middle" font-size="15" font-weight="bold" fill="#1e293b">Binaries</text>
+  <text x="127" y="180" text-anchor="middle" font-size="12" fill="#64748b">umbriel-fz + fzctl</text>
+  <text x="127" y="220" text-anchor="middle" font-size="12" fill="#4338ca">~/.local/bin/</text>
+
+  <rect x="272" y="70" width="205" height="190" rx="12" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.5"/>
+  <circle cx="302" cy="100" r="16" fill="#6366f1"/>
+  <text x="302" y="106" text-anchor="middle" font-size="16" font-weight="bold" fill="#ffffff">2</text>
+  <text x="374" y="150" text-anchor="middle" font-size="15" font-weight="bold" fill="#1e293b">Plugin</text>
+  <text x="374" y="180" text-anchor="middle" font-size="12" fill="#64748b">Noctalia Luau plugin</text>
+  <text x="374" y="212" text-anchor="middle" font-size="12" fill="#4338ca">~/.local/share/noctalia/</text>
+  <text x="374" y="230" text-anchor="middle" font-size="12" fill="#4338ca">plugins/umbriel-fz-zones/</text>
+
+  <rect x="519" y="70" width="205" height="190" rx="12" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.5"/>
+  <circle cx="549" cy="100" r="16" fill="#6366f1"/>
+  <text x="549" y="106" text-anchor="middle" font-size="16" font-weight="bold" fill="#ffffff">3</text>
+  <text x="621" y="150" text-anchor="middle" font-size="15" font-weight="bold" fill="#1e293b">Keybinds</text>
+  <text x="621" y="180" text-anchor="middle" font-size="12" fill="#64748b">snap chords</text>
+  <text x="621" y="212" text-anchor="middle" font-size="12" fill="#4338ca">~/.config/umbriel/</text>
+  <text x="621" y="230" text-anchor="middle" font-size="12" fill="#4338ca">config.toml</text>
+
+  <rect x="766" y="70" width="205" height="190" rx="12" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.5"/>
+  <circle cx="796" cy="100" r="16" fill="#6366f1"/>
+  <text x="796" y="106" text-anchor="middle" font-size="16" font-weight="bold" fill="#ffffff">4</text>
+  <text x="868" y="150" text-anchor="middle" font-size="15" font-weight="bold" fill="#1e293b">Service</text>
+  <text x="868" y="180" text-anchor="middle" font-size="12" fill="#64748b">auto-start at login</text>
+  <text x="868" y="212" text-anchor="middle" font-size="12" fill="#4338ca">systemd user unit</text>
+  <text x="868" y="230" text-anchor="middle" font-size="12" fill="#4338ca">umbriel-fz.service</text>
+
+  <line x1="234" y1="165" x2="266" y2="165" stroke="#64748b" stroke-width="2" marker-end="url(#arr)"/>
+  <line x1="481" y1="165" x2="513" y2="165" stroke="#64748b" stroke-width="2" marker-end="url(#arr)"/>
+  <line x1="728" y1="165" x2="760" y2="165" stroke="#64748b" stroke-width="2" marker-end="url(#arr)"/>
+
+  <rect x="250" y="300" width="500" height="46" rx="10" fill="#ecfdf5" stroke="#10b981" stroke-width="1.5"/>
+  <text x="500" y="329" text-anchor="middle" font-size="14" fill="#065f46">Verify: fzctl ping → pong</text>
+</svg>

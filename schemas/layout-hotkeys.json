@@ -1,0 +1,117 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://umbriel-fz.local/schemas/layout-hotkeys.json",
+  "title": "Layout hotkeys — Noctalia-Umbriel FancyZones",
+  "description": "Mappa chord → azione per le scorciatoie di snap/cycling/layout. Le chord seguono la sintassi dei keybind di Umbriel (es. 'Mod+Shift+1') e vengono materializzate come keybind in ~/.config/umbriel/config.toml con action = 'spawn fzctl ...' (il daemon le applica quando l'utente le salva con `fzctl hotkeys apply`). Il file è la fonte di verità; la config Umbriel è una vista derivata.",
+  "type": "object",
+  "required": ["version", "bindings"],
+  "additionalProperties": false,
+  "properties": {
+    "version": {
+      "type": "integer",
+      "const": 1,
+      "description": "Versione del formato file."
+    },
+    "bindings": {
+      "type": "array",
+      "maxItems": 64,
+      "description": "Elenco delle scorciatoie. Due binding non possono condividere la stessa chord: il daemon rifiuta con errore `duplicate-chord`.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["chord", "action"],
+        "properties": {
+          "chord": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9_]+(\\+[A-Za-z0-9_]+)+$",
+            "description": "Chord in sintassi Umbriel: almeno un modificatore e un tasto, separati da '+' (es. 'Mod+Shift+1', 'Ctrl+Alt+Right'). Sono ammessi anche i nomi keysym XKB con underscore (es. 'Mod+Page_Up', 'Mod+Page_Down'): verificato empiricamente con 'umbriel config validate' su Umbriel 1.1.0, che accetta 'Mod+Page_Up' e rifiuta 'Mod+Shift+PageUp' (bad chord)."
+          },
+          "action": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["type"],
+            "description": "Azione da eseguire. Il daemon la traduce in una chiamata interna (vedi docs/ipc-protocol.md).",
+            "properties": {
+              "type": {
+                "enum": [
+                  "snap-zone",
+                  "snap-bbox",
+                  "cycle-next",
+                  "cycle-prev",
+                  "layout-next",
+                  "layout-prev",
+                  "layout-apply",
+                  "overlay-toggle",
+                  "editor-open",
+                  "focus-last"
+                ],
+                "description": "snap-zone: snap alla zona indicata; snap-bbox: bounding box di più zone adiacenti; cycle-next/prev: cycling finestre nella stessa zona; layout-next/prev: layout successivo/precedente; layout-apply: layout specifico; overlay-toggle: mostra/nascondi overlay; editor-open: apre l'editor zone; focus-last: focus della finestra precedente (ritorno dalla zona)."
+              },
+              "zone": {
+                "type": "string",
+                "pattern": "^[a-z0-9][a-z0-9_-]{0,31}$",
+                "description": "Id della zona (solo per snap-zone). In alternativa è accettato un indice numerico 1-based come stringa (es. '3')."
+              },
+              "zones": {
+                "type": "array",
+                "minItems": 2,
+                "maxItems": 8,
+                "items": { "type": "string" },
+                "description": "Id (o indici) delle zone da unire in bounding box (solo per snap-bbox)."
+              },
+              "layoutId": {
+                "type": "string",
+                "pattern": "^[a-z0-9][a-z0-9_-]{0,63}$",
+                "description": "Id del layout (solo per layout-apply)."
+              },
+              "window": {
+                "type": "string",
+                "description": "Window-id Umbriel di destinazione; assente = finestra focus."
+              }
+            },
+            "allOf": [
+              {
+                "if": { "properties": { "type": { "const": "snap-zone" } }, "required": ["type"] },
+                "then": { "required": ["zone"] }
+              },
+              {
+                "if": { "properties": { "type": { "const": "snap-bbox" } }, "required": ["type"] },
+                "then": { "required": ["zones"] }
+              },
+              {
+                "if": { "properties": { "type": { "const": "layout-apply" } }, "required": ["type"] },
+                "then": { "required": ["layoutId"] }
+              }
+            ]
+          },
+          "enabled": {
+            "type": "boolean",
+            "default": true,
+            "description": "false = binding disattivato (mantenuto nel file ma non materializzato in config Umbriel)."
+          },
+          "note": {
+            "type": "string",
+            "maxLength": 128,
+            "description": "Annotazione libera per l'utente."
+          }
+        }
+      }
+    }
+  },
+  "examples": [
+    {
+      "version": 1,
+      "bindings": [
+        { "chord": "Mod+Shift+1", "action": { "type": "snap-zone", "zone": "1" }, "enabled": true, "note": "snap zona 1" },
+        { "chord": "Mod+Shift+2", "action": { "type": "snap-zone", "zone": "2" }, "enabled": true },
+        { "chord": "Mod+Shift+B", "action": { "type": "snap-bbox", "zones": ["1", "2"] }, "enabled": true },
+        { "chord": "Mod+Page_Up", "action": { "type": "cycle-prev" }, "enabled": true },
+        { "chord": "Mod+Page_Down", "action": { "type": "cycle-next" }, "enabled": true },
+        { "chord": "Mod+Shift+N", "action": { "type": "layout-next" }, "enabled": true },
+        { "chord": "Mod+Shift+P", "action": { "type": "layout-prev" }, "enabled": true },
+        { "chord": "Mod+Shift+E", "action": { "type": "editor-open" }, "enabled": true },
+        { "chord": "Mod+Shift+O", "action": { "type": "overlay-toggle" }, "enabled": true }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,25 @@
+# --- Build artifacts (daemon Rust) ---
+daemon/target/
+target/
+daemon/.cargo-home/
+
+# --- Local toolchain (rustup/cargo installed locally, not project source) ---
+.toolchain/
+
+# --- Runtime artifacts ---
+.run/
+daemon/.run/
+*.sock
+
+# --- Backups (personal, not for publication) ---
+backup/
+
+# --- Logs ---
+*.log
+
+# --- Node (if any tooling is added later) ---
+node_modules/
+
+# --- Editor/OS noise ---
+*.swp
+.DS_Store

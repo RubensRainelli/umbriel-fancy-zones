@@ -1,0 +1,247 @@
+# Plugin Noctalia `umbriel-fz/zones` — overlay e editor delle zone
+
+[![License: PEFL v1.0](https://raw.githubusercontent.com/RubensRainelli/pefl-license-spec/main/badges/pefl-badge-red.svg)](../LICENSE)
+
+**Pagina / repository:** <https://github.com/RubensRainelli/umbriel-fancy-zones>
+
+> **Licenza:** questo plugin è distribuito sotto la
+> [Personal and Educational Free License (PEFL) v1.0](https://github.com/RubensRainelli/pefl-license-spec)
+> — uso gratuito per uso personale, educativo e no-profit; l'uso corporate/aziendale
+> richiede autorizzazione scritta e pagamento di un fee all'autore (Rubens Rainelli).
+> Il testo completo è nel file `LICENSE` alla radice del repository; il manifest
+> dichiara `license = "LicenseRef-PEFL-1.0"` (identificatore SPDX custom, PEFL non
+> è una licenza OSI).
+
+> Nota: il manifest di Noctalia v5.8.0 **non supporta campi dedicati per
+> link/repository/homepage** (verificato sulla doc ufficiale e nelle stringhe
+> del binario `/usr/bin/noctalia`): il link alla pagina del plugin è quindi
+> dichiarato qui, nel README, che è ciò che la pagina del plugin nello store
+> Noctalia renderizza. La voce **impostazioni** del plugin esiste invece
+> perché il manifest dichiara uno schema `[[setting]]` (vedi sotto).
+
+Plugin Noctalia (Luau) per **Noctalia-Umbriel FancyZones**: mostra le zone del
+daemon `umbriel-fz` come overlay layer-shell e fornisce un editor interattivo
+per creare layout custom. Funziona con **Noctalia 5.8.0** (`plugin_api = 61`,
+supporto fino a 63) su **Umbriel 1.1.0** (Arch/CachyOS).
+
+## File
+
+| File | Ruolo |
+|---|---|
+| `plugin.toml` | Manifest: 2 entry `[[layer]]` (`overlay`, `editor`, entrambe lazy) + 1 entry `[[service]]` (`bridge`, sempre viva) + 1 entry `[[widget]]` (`zones`) + 1 entry `[[panel]]` (`zones-panel`) + schema `[[setting]]` |
+| `bridge.luau` | Service persistente: riceve gli eventi push del daemon, mostra/nasconde le layer, inoltra i payload via `noctalia.state`, debounce OSD `layout.changed`, polling fallback della mailbox |
+| `overlay.luau` | Layer overlay: disegna le zone (px logici) con `layer.render(ui.*)`, theming live via `noctalia.getColor`, click→snap in modalità editor |
+| `editor.luau` | Layer editor interattivo: split/merge/divisori, key sink tastiera (`ui.input` focusato), salva/cancella il layout |
+| `widget.luau` | Widget bar: glyph statica `layout` (Tabler), al click apre il pannello `zones-panel` con `noctalia.togglePanel` |
+| `panel.luau` | Pannello di controllo: layout del workspace attuale, preset di default, modalità workspace (`noctalia.umbriel.action`), editor visuale |
+| `transport.luau` | Modulo condiviso: trasporto plugin→daemon tramite **mailbox su file** (vedi sotto) |
+| `translations/en.json`, `translations/it.json` | Etichelle/descrizioni delle impostazioni (chiavi di traduzione obbligatorie per lo schema `[[setting]]`) |
+
+## Installazione
+
+Copia l'intera directory in `~/.local/share/noctalia/plugins/`:
+
+```bash
+mkdir -p ~/.local/share/noctalia/plugins/umbriel-fz-zones
+cp plugin.toml bridge.luau overlay.luau editor.luau transport.luau \
+   widget.luau panel.luau translations/en.json translations/it.json \
+   ~/.local/share/noctalia/plugins/umbriel-fz-zones/
+```
+
+Poi abilita il plugin da Noctalia (`noctalia msg plugins enable umbriel-fz/zones`
+oppure dall'interfaccia di Noctalia). L'installazione completa del progetto
+(daemon + plugin + config) è in `integration/install.sh` e
+`integration/README.md`.
+
+> **Nota sul reload:** le modifiche ai file `.luau` hot-reloadano da sole
+> (file-watcher di Noctalia); le modifiche al **manifest** (`plugin.toml`)
+> richiedono un reload della config: `noctalia msg config-reload` (meccanismo
+> documentato: "manifest changes are picked up on the next config reload").
+> In alternativa `noctalia msg plugins disable umbriel-fz/zones` +
+> `noctalia msg plugins enable umbriel-fz/zones`.
+
+### Aggiungere la widget alla barra
+
+La entry `[[widget]]` dichiara la widget, ma il posizionamento nella barra
+spetta alla configurazione utente (il manifest non può farlo). Aggiungi in
+`~/.config/noctalia/settings.toml` (o via Settings → Bar → Add Widget):
+
+```toml
+[widget.zones]
+type = "umbriel-fz/zones:zones"
+
+[bar.default]
+end = [ "network_rx", "volume", "zones" ]   # aggiungi "zones" alla lista
+```
+
+Senza questa voce la widget non compare nella barra (il pannello resta
+comunque apribile con `noctalia msg panel-toggle umbriel-fz/zones:zones-panel`).
+
+### Requisiti
+
+- **Noctalia 5.8.0** in esecuzione (il plugin usa API fino al livello 61,
+  disponibile da 5.8.0; su versioni precedenti il plugin viene rifiutato).
+- **Daemon `umbriel-fz` in esecuzione** (`fzctl ping` → `pong`): il plugin è
+  il "braccio UI" del daemon, non funziona in isolamento. Senza daemon:
+  l'overlay non riceve eventi (nessuna layer appare), l'editor non si apre,
+  le richieste snap/save restano in attesa in mailbox fino al timeout (2 s).
+- **Umbriel 1.1.0** (sessione Wayland) per le azioni di snap eseguite dal
+  daemon.
+
+## Architettura
+
+### Flusso eventi (daemon → plugin)
+
+Il daemon pilota il plugin con la CLI Noctalia:
+
+```bash
+noctalia msg plugin umbriel-fz/zones:bridge all <event> '<payload-json>'
+```
+
+Eventi gestiti (contratto in `docs/ipc-protocol.md` §4): `overlay.show`,
+`overlay.hide`, `layout.changed`, `editor.open`, `editor.closed`,
+`cycle.state`, `error`. Il target `all` è obbligatorio per le entry
+singleton come `[[service]]`.
+
+### Perché esiste il service `bridge` (workaround #1)
+
+Una `[[layer]]` con `visible = false` è **lazy**: non ha runtime finché non
+viene mostrata, quindi **non può ricevere eventi IPC** (`noctalia msg plugin`
+raggiunge solo le istanze vive) né pollare la mailbox. Un `[[service]]` è
+invece sempre vivo. Il `bridge`:
+
+1. riceve gli eventi via `onIpc` (e, come fallback, pollando
+   `mailbox/evt-*.json`);
+2. chiama `noctalia.layer.show/hide` per le layer `overlay`/`editor`;
+3. inoltra i payload alle layer tramite `noctalia.state.set(key, payload)`
+   (canale in-memory condiviso tra le entry dello stesso plugin); le layer,
+   alla nascita del loro runtime, leggono lo stato con `noctalia.state.get`
+   e si aggiornano con `noctalia.state.watch`.
+
+### Flusso richieste (plugin → daemon): mailbox su file (workaround #2)
+
+Il runtime Luau di Noctalia 5.8.0 **non espone alcuna API socket** (né UNIX né
+TCP): le uniche capacità di I/O sono filesystem, subprocess, HTTP e
+`noctalia.umbriel.action()`. Il transport primario previsto da
+`docs/ipc-protocol.md` §7 (socket UNIX) e il Fallback A (TCP localhost) sono
+quindi impossibili dal lato plugin: resta il **Fallback B, mailbox su file**.
+
+Formato esatto (il daemon deve allinearsi):
+
+```
+Directory: $XDG_RUNTIME_DIR/umbriel-fz/mailbox/
+  (override: env UMBRIEL_FZ_MAILBOX; se XDG_RUNTIME_DIR manca: /tmp/umbriel-fz/mailbox)
+
+Plugin → daemon (richiesta):
+  req-<id>.json   {"id":<id>,"cmd":"<cmd>", ...campi del payload fusi in alto}
+  Scrittura atomica: req-<id>.json.tmp + renameFile (mai overwrite in-place).
+  Esempio: {"id":1,"cmd":"snap","zone":"1"}
+           {"id":2,"cmd":"editor.save","layout":{...}}
+
+Daemon → plugin (risposta):
+  resp-<id>.json  {"id":<id>,"ok":{...}}  oppure  {"id":<id>,"err":"...","code":"..."}
+  Il plugin polla la directory (listDir) ogni ~100 ms e smista alle callback
+  pending; timeout a 2000 ms (allineato a noctalia.umbriel.action()).
+
+Daemon → plugin (eventi push, fallback):
+  evt-<n>.json    {"event":"<nome>","payload":{...}}
+  Canale PRIMARIO però è `noctalia msg plugin` (vedi sopra); il bridge polla
+  evt-*.json solo se il daemon non può invocare la CLI.
+```
+
+Comandi `cmd` usati dal plugin: `snap`, `overlay.hide`, `editor.save`,
+`editor.cancel`, `editor.open`, `layout.list`, `layout.apply`, `status`
+(il pannello li usa per layout/default/stato; gli altri comandi §5 di
+`docs/ipc-protocol.md` — `cycle.*`, `rules.*`, `history.*`, `hotkeys.*` —
+restano per `fzctl`).
+
+Limiti noti del transport: latenza ~100 ms (polling); nessun exactly-once (se
+il plugin muore tra write e rename la richiesta non arriva); il click su una
+zona dell'overlay in modalità editor è fire-and-forget (scrive `snap` +
+`overlay.hide` e nasconde subito la layer: la risposta non è necessaria).
+
+### Perché `plugin_api = 61`
+
+Capacità usate e livelli minimi richiesti (da
+https://docs.noctalia.dev/noctalia/v5.8.0/plugins/development/plugin-api/):
+
+| Capacità | Livello |
+|---|---|
+| `require("./transport.luau")` (moduli `.luau` relativi) | 22 |
+| `noctalia.getColor(role)` (theming live) | 31 |
+| `[[layer]]` + `noctalia.layer.show/hide/configure` + `layer.render` | 36 |
+| `noctalia.osd.show(icon, value)` | 39 |
+| `translateX`/`translateY` sui nodi `ui.*` (posizionamento assoluto) | 52 |
+| `noctalia.openSettings()` (pulsante "Impostazioni" del pannello) | 15 |
+| `height = "content"` + `max_height` sull'entry `[[panel]]` | 42 |
+| `noctalia.umbriel.action(request, cb)` (modalità workspace) | 45 |
+| `ui.segmented` (selettore modalità workspace) | 60 |
+
+Il minimo tecnico sarebbe 52; **61** è il livello più recente introdotto in
+Noctalia 5.8.0 (`selectAll` su `ui.input`) ed è compatibile con 5.8.0 (supporta
+3..63). Nota: `focus`/`frameVisible` su `ui.input` (il key sink tastiera
+dell'editor) sono API base/27, non richiedono il livello 61.
+La widget bar e il pannello non alzano il livello: usano solo API ≤ 61
+(`ui.segmented` richiede 60, coperto).
+
+### Widget bar e pannello di controllo
+
+**Widget** (`widget.luau`, entry `[[widget]] id = "zones"`): glyph statica
+`layout` (nome Tabler valido, verificato in
+`/usr/share/noctalia/assets/fonts/tabler.json`) con tooltip; al click chiama
+`noctalia.togglePanel("umbriel-fz/zones:zones-panel")`. Il widget non possiede
+stato: nessuna richiesta al daemon, nessuna variabile persistente.
+
+**Pannello** (`panel.luau`, entry `[[panel]] id = "zones-panel"`,
+`width = 420`, `height = "content"`, `max_height = 680`, attached + open near
+click). Azioni:
+
+| Azione | Meccanismo | Note |
+|---|---|---|
+| Layout del workspace attuale | daemon `layout.apply {layoutId, output, workspace}` (output/workspace della finestra focus letti da `status`) | binding per-workspace |
+| Preset di default | daemon `layout.apply {layoutId}` (senza output/workspace) | **GAP:** il daemon non ha un comando per `defaultLayoutId`; il binding globale (null, null) è l'equivalente funzionale (ha priorità su `defaultLayoutId` nella risoluzione) |
+| Modalità workspace | `noctalia.umbriel.action({action = "workspace-set-layout", layout = "<mode>"}, cb)` | stacking / scrolling / dwindle / master via `ui.segmented` |
+| Editor visuale | daemon `editor.open` | apre la layer editor gestita dal bridge |
+
+Il pannello rilegge `layout.list` + `status` dal daemon a ogni apertura
+(cache effimera, mai fonte di verità); i pulsanti layout mostrano `selected`
+solo in feedback visivo dello stato attivo riportato dal daemon.
+
+**Impostazioni** (`[[setting]] osd_on_layout_change`, bool, default `true`):
+fa esistere la voce impostazioni del plugin (Settings → Plugins, ingranaggio
+sulla riga del plugin; il pulsante "Impostazioni" del pannello usa
+`noctalia.openSettings()`). Se `false`, il bridge non mostra l'OSD al cambio
+layout. Le etichette sono chiavi di traduzione in `translations/*.json`
+(requisito del manifest per gli schema `[[setting]]`).
+
+### Workaround UI documentati
+
+- **Key sink tastiera dell'editor**: le `[[layer]]` non ricevono `onKey` (solo
+  i `[[panel]]` con `capture_keys`). L'editor usa un `ui.input` con
+  `focus = true` e `frameVisible = false` nella toolbar: cattura i tasti
+  stampabili (`s` split H, `S` split V, `d` delete, `m` merge). A ogni tasto
+  l'input viene ricreato con una `key` nuova così non accumula testo e
+  ri-cattura il focus (pattern documentato: il focus si prende una sola volta,
+  alla creazione, e serve una key nuova per rifocalizzare). Le frecce non sono
+  stampabili: il divisore si muove con lo `ui.slider` e i pulsanti −/+ della
+  toolbar.
+- **Posizionamento assoluto delle zone**: il sistema `ui.*` è flexbox; ogni
+  zona è un `ui.column` con size esplicita e `translateX`/`translateY` che
+  compensa la posizione di flow (somma delle altezze precedenti).
+- **Theming live**: `noctalia.getColor(role)` è riletto a ogni render (ogni
+  show e tick di 2 s), quindi il cambio tema shell si riflette senza riavvio.
+- **Preview dell'editor**: le zone sono disegnate in frazioni della usable
+  area mappate sui pixel logici dell'output (`noctalia.outputs()`); la toolbar
+  occupa i primi 56 px in flow, quindi la preview ha un offset di 56 px
+  rispetto alla posizione reale a schermo (le geometrie definitive sono
+  calcolate dal daemon).
+
+## Debug
+
+- Log del plugin: `noctalia.log` finisce nel log di Noctalia (il bridge logga
+  l'avvio e ogni richiesta transport; l'overlay e l'editor loggano il caricamento).
+- Stato mailbox: `ls $XDG_RUNTIME_DIR/umbriel-fz/mailbox/` (file `req-*`/
+  `resp-*`/`evt-*`). File `req-*` che si accumulano indicano un daemon assente
+  o che non le consuma.
+- Superfici layer: `umbriel layers --json` mostra il namespace
+  `noctalia-plugin:umbriel-fz/zones:<entry>` quando una layer è visibile.

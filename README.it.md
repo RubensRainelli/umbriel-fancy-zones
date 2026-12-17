@@ -1,0 +1,107 @@
+# Noctalia-Umbriel FancyZones
+
+[![License: PEFL v1.0](https://raw.githubusercontent.com/RubensRainelli/pefl-license-spec/main/badges/pefl-badge-red.svg)](LICENSE)
+
+**[English](README.md)**
+
+Snapping di finestre stile FancyZones per il tuo desktop Wayland — aggancia
+le finestre in zone con una scorciatoia da tastiera, un widget nella barra o
+un click, e crea layout personalizzati con un editor visuale.
+
+## Cos'è?
+
+Noctalia-Umbriel FancyZones porta lo snapping di finestre stile FancyZones su
+**Umbriel** (compositor Wayland) con la shell **Noctalia**: disponi le finestre
+in zone a griglia, passi da una zona all'altra con le scorciatoie e crei layout
+personalizzati con un editor visuale — tutto integrato con Noctalia tramite un
+widget nella barra, un overlay delle zone e un editor interattivo.
+
+## Funzionalità chiave
+
+- **Layout a griglia e canvas** — griglie integrate (2×2, 3×3), righe,
+  colonne, `priority-grid` e `focus`, più layout personalizzati illimitati.
+- **Snap a zona singola o multipla** — aggancia una finestra a una zona o al
+  bounding box di più zone (es. zone 1+2 = metà superiore).
+- **Cycling delle zone** — sposta la finestra focus nella zona precedente o
+  successiva con `Mod+Page_Up` / `Mod+Page_Down`.
+- **Overlay delle zone** — un'immagine semi-trasparente del layout attivo sullo
+  schermo; clicca una zona per agganciarvici.
+- **Editor visuale** — dividi, unisci, elimina e ridimensiona le zone; digita
+  le dimensioni in `%` o `px` con la dimensione reale in pixel mostrata in
+  tempo reale mentre digiti.
+- **Widget nella barra** — un'icona `layout` nella barra di Noctalia apre il
+  pannello di controllo (layout del workspace, preset di default, modalità
+  workspace, editor).
+- **Hotkey configurabili** — tutte le chord sono definite in
+  `~/.config/umbriel/config.toml`.
+- **Multilingue** — documentazione e stringhe del plugin in inglese e italiano.
+- **Licenza PEFL** — gratuita per uso personale, educativo e no-profit.
+
+## Installazione
+
+1. **Binari** — copia `umbriel-fz` e `fzctl` in `~/.local/bin/` (verifica che
+   la directory sia nel `PATH`). Il modo più semplice è lo script fornito:
+   `./integration/install.sh`.
+2. **Plugin** — copia la cartella del plugin in
+   `~/.local/share/noctalia/plugins/umbriel-fz-zones/`, poi abilitalo in
+   Noctalia (Impostazioni → Plugin, oppure
+   `noctalia msg plugins enable umbriel-fz/zones`).
+3. **Tasti di scelta rapida** — aggiungi le chord di snap a
+   `~/.config/umbriel/config.toml` (snippet pronti in
+   `integration/umbriel/config-snippets.toml`), poi esegui
+   `umbriel config validate && umbriel config-reload`.
+4. **Servizio (facoltativo)** — avvia il daemon automaticamente al login con
+   l'unità systemd utente:
+   `systemctl --user enable --now umbriel-fz.service`.
+
+Verifica che tutto funzioni: `fzctl ping` deve rispondere `pong` in meno di
+100 ms.
+
+📖 Guida completa passo per passo: [Tutorial (IT)](docs/TUTORIAL.it.md) ·
+[Tutorial (EN)](docs/TUTORIAL.md)
+
+## Uso
+
+- **Widget nella barra** — clicca l'icona **layout** nella barra di Noctalia
+  per aprire il pannello di controllo: scegli il layout del workspace attuale,
+  applica un preset di default, cambia la modalità workspace o apri l'editor
+  visuale.
+
+  ![Widget e pannello](docs/images/widget-panel.svg)
+
+- **Overlay delle zone** — premi `Mod+Shift+Space` per mostrare l'overlay
+  delle zone; clicca una zona per agganciarvi la finestra focus.
+
+  ![Overlay delle zone](docs/images/overlay-zones.svg)
+
+- **Editor delle zone** — premi `Mod+Shift+E` per creare un layout
+  personalizzato: dividi (`s` / `Shift+S`), unisci (`m`), elimina (`d`),
+  trascina i divisori, digita le dimensioni in `%` o `px`, poi salva o
+  annulla.
+- **Hotkey** — `Mod+Shift+1`…`4` aggancia alle zone 1–4, `Mod+Shift+B`
+  aggancia al bounding box, `Mod+Page_Up`/`Down` passano tra le zone,
+  `Mod+Shift+[`/`]` cambiano layout. Tutte le chord sono configurabili.
+
+📖 Guida completa all'uso con screenshot: [Tutorial (IT)](docs/TUTORIAL.it.md) ·
+[Tutorial (EN)](docs/TUTORIAL.md)
+
+## Documentazione
+
+- [Tutorial (IT)](docs/TUTORIAL.it.md) — installare e usare, passo per
+  passo.
+- [Tutorial (EN)](docs/TUTORIAL.md) — the same guide in English.
+- [Architettura](docs/architecture.md) — come dialogano daemon, plugin e
+  compositor.
+- [Protocollo IPC](docs/ipc-protocol.md) — il protocollo JSON-line usato da
+  `fzctl` e dal plugin.
+- [Capacità IPC](docs/ipc-capabilities.md) — cosa il daemon può e non può
+  fare.
+
+## Licenza
+
+Distribuito sotto la
+[Personal and Educational Free License (PEFL) v1.0](LICENSE) — gratuita per
+uso personale, domestico, educativo, accademico e no-profit; l'uso corporate
+richiede autorizzazione scritta e un fee dall'autore.
+
+**Autore:** Rubens Rainelli — [github.com/RubensRainelli](https://github.com/RubensRainelli/)

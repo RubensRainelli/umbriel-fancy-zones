@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 820 470" font-family="sans-serif">
+  <rect width="820" height="470" fill="#f8fafc"/>
+  <text x="410" y="36" text-anchor="middle" font-size="18" font-weight="bold" fill="#1e293b">Default hotkeys</text>
+
+  <rect x="40" y="66" width="250" height="44" rx="8" fill="#e2e8f0" stroke="#94a3b8" stroke-width="1.5"/>
+  <text x="165" y="94" text-anchor="middle" font-size="14" font-weight="bold" fill="#1e293b">Mod+Shift+1 … 4</text>
+  <text x="320" y="94" font-size="14" fill="#334155">Snap window to zone 1–4</text>
+
+  <rect x="40" y="126" width="250" height="44" rx="8" fill="#e2e8f0" stroke="#94a3b8" stroke-width="1.5"/>
+  <text x="165" y="154" text-anchor="middle" font-size="14" font-weight="bold" fill="#1e293b">Mod+Shift+B</text>
+  <text x="320" y="154" font-size="14" fill="#334155">Snap to bounding box (zones 1+2)</text>
+
+  <rect x="40" y="186" width="250" height="44" rx="8" fill="#e2e8f0" stroke="#94a3b8" stroke-width="1.5"/>
+  <text x="165" y="214" text-anchor="middle" font-size="14" font-weight="bold" fill="#1e293b">Mod+Page_Up / Page_Down</text>
+  <text x="320" y="214" font-size="14" fill="#334155">Cycle to previous / next zone</text>
+
+  <rect x="40" y="246" width="250" height="44" rx="8" fill="#e2e8f0" stroke="#94a3b8" stroke-width="1.5"/>
+  <text x="165" y="274" text-anchor="middle" font-size="14" font-weight="bold" fill="#1e293b">Mod+Shift+[ / ]</text>
+  <text x="320" y="274" font-size="14" fill="#334155">Previous / next layout</text>
+
+  <rect x="40" y="306" width="250" height="44" rx="8" fill="#e2e8f0" stroke="#94a3b8" stroke-width="1.5"/>
+  <text x="165" y="334" text-anchor="middle" font-size="14" font-weight="bold" fill="#1e293b">Mod+Shift+Space</text>
+  <text x="320" y="334" font-size="14" fill="#334155">Show / hide zone overlay</text>
+
+  <rect x="40" y="366" width="250" height="44" rx="8" fill="#e2e8f0" stroke="#94a3b8" stroke-width="1.5"/>
+  <text x="165" y="394" text-anchor="middle" font-size="14" font-weight="bold" fill="#1e293b">Mod+Shift+E</text>
+  <text x="320" y="394" font-size="14" fill="#334155">Open the zone editor</text>
+
+  <text x="410" y="446" text-anchor="middle" font-size="12" fill="#94a3b8">All chords are configurable in ~/.config/umbriel/config.toml</text>
+</svg>

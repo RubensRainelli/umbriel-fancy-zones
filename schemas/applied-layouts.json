@@ -1,0 +1,64 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://umbriel-fz.local/schemas/applied-layouts.json",
+  "title": "Applied layouts — Noctalia-Umbriel FancyZones",
+  "description": "Mapping (output, workspace) → layout attivo, ispirato ad applied-layouts.json di FancyZones. Risoluzione del layout attivo per una finestra: prima il binding più specifico (output+workspace), poi output+workspace=null, poi output=null+workspace, infine defaultLayoutId. Il daemon persiste questo file con scrittura atomica e lo ricarica a ogni avvio.",
+  "type": "object",
+  "required": ["version", "bindings"],
+  "additionalProperties": false,
+  "properties": {
+    "version": {
+      "type": "integer",
+      "const": 1,
+      "description": "Versione del formato file."
+    },
+    "bindings": {
+      "type": "array",
+      "maxItems": 256,
+      "description": "Elenco dei binding. Due binding non possono avere la stessa coppia (output, workspace) con entrambi non-null: il daemon rifiuta il salvataggio con errore `duplicate-binding`.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["layoutId"],
+        "properties": {
+          "output": {
+            "type": ["string", "null"],
+            "pattern": "^[A-Za-z0-9-]{1,64}$",
+            "description": "Nome dell'output (es. 'DP-1'). null = qualsiasi output."
+          },
+          "workspace": {
+            "type": ["string", "null"],
+            "maxLength": 64,
+            "description": "Nome del workspace (es. 'rec'). null = qualsiasi workspace. Usare il nome, non l'indice (gli indici non sono stabili)."
+          },
+          "layoutId": {
+            "type": "string",
+            "pattern": "^[a-z0-9][a-z0-9_-]{0,63}$",
+            "description": "Id del layout attivo, deve esistere in custom-layouts.json (built-in o custom)."
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Ultima modifica del binding (ISO 8601 UTC)."
+          }
+        }
+      }
+    },
+    "defaultLayoutId": {
+      "type": ["string", "null"],
+      "pattern": "^[a-z0-9][a-z0-9_-]{0,63}$",
+      "description": "Layout usato quando nessun binding corrisponde. null = comportamento di default del daemon (grid-2x2)."
+    }
+  },
+  "examples": [
+    {
+      "version": 1,
+      "bindings": [
+        { "output": "DP-1", "workspace": "rec", "layoutId": "grid-2x2-custom", "updatedAt": "2026-12-17T11:00:00Z" },
+        { "output": "DP-1", "workspace": null, "layoutId": "columns-2", "updatedAt": "2026-12-17T11:00:00Z" },
+        { "output": null, "workspace": "rec", "layoutId": "focus", "updatedAt": "2026-12-17T11:00:00Z" }
+      ],
+      "defaultLayoutId": "grid-2x2"
+    }
+  ]
+}

@@ -1,0 +1,186 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://umbriel-fz.local/schemas/custom-layouts.json",
+  "title": "Custom layouts — Noctalia-Umbriel FancyZones",
+  "description": "Definizione dei layout di zone personalizzati (grid e canvas). Le coordinate delle zone sono frazioni della usable area dell'output di destinazione (unit='fraction', default) oppure px logici relativi all'output di riferimento (unit='px', sconsigliato per multi-monitor). Il daemon converte i rettangoli di zona in anchor+offset per window-move-to e in frazioni per window-set-primary/secondary-extent. Gli id dei layout built-in sono riservati: rows-1, rows-2, rows-3, columns-1, columns-2, columns-3, grid-2x2, grid-3x3, priority-grid, focus.",
+  "type": "object",
+  "required": ["version", "layouts"],
+  "additionalProperties": false,
+  "properties": {
+    "version": {
+      "type": "integer",
+      "const": 1,
+      "description": "Versione del formato file. Incrementare solo con migrazione esplicita nel daemon."
+    },
+    "layouts": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 64,
+      "description": "Elenco dei layout definiti. L'ordine è irrilevante; l'identificativo univoco è `id`.",
+      "items": { "$ref": "#/$defs/layout" }
+    }
+  },
+  "$defs": {
+    "layoutId": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9_-]{0,63}$",
+      "description": "Identificativo univoco del layout, usato da applied-layouts.json, layout-hotkeys.json e app-zone-history.json."
+    },
+    "zoneId": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9_-]{0,31}$",
+      "description": "Identificativo univoco della zona all'interno del layout, usato per snap mirato e history."
+    },
+    "spacing": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "Spacing in px logici. `around` = margine tra il bordo esterno delle zone e la usable area; `between` = spazio tra zone adiacenti. Il daemon lo incorpora nei rettangoli di zona prima della conversione in azioni Umbriel (non esiste gap nativo per floating).",
+      "properties": {
+        "around": { "type": "integer", "minimum": 0, "maximum": 64, "default": 0 },
+        "between": { "type": "integer", "minimum": 0, "maximum": 64, "default": 0 }
+      }
+    },
+    "weights": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 16,
+      "description": "Pesi di split (divisori trascinabili): ogni valore è la frazione relativa dello spazio di split. La somma è attesa pari a 1.0 (tolleranza 0.01, verificata dal daemon, non dallo schema).",
+      "items": { "type": "number", "exclusiveMinimum": 0, "maximum": 1 }
+    },
+    "zone": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "x", "y", "w", "h"],
+      "description": "Zona libera di un layout canvas. Con unit='fraction' le coordinate sono 0..1 rispetto alla usable area; con unit='px' sono px logici relativi all'output di riferimento (layout.monitor).",
+      "properties": {
+        "id": { "$ref": "#/$defs/zoneId" },
+        "name": { "type": "string", "maxLength": 64, "description": "Etichetta mostrata dall'overlay." },
+        "unit": {
+          "enum": ["fraction", "px"],
+          "default": "fraction",
+          "description": "Unità delle coordinate x/y/w/h."
+        },
+        "x": { "type": "number", "minimum": 0, "description": "Offset orizzontale (frazione 0..1 oppure px logici)." },
+        "y": { "type": "number", "minimum": 0, "description": "Offset verticale (frazione 0..1 oppure px logici)." },
+        "w": { "type": "number", "exclusiveMinimum": 0, "description": "Larghezza (frazione 0..1 oppure px logici)." },
+        "h": { "type": "number", "exclusiveMinimum": 0, "description": "Altezza (frazione 0..1 oppure px logici)." }
+      },
+      "allOf": [
+        {
+          "if": { "properties": { "unit": { "const": "fraction" } }, "required": ["unit"] },
+          "then": {
+            "properties": {
+              "x": { "maximum": 1 },
+              "y": { "maximum": 1 },
+              "w": { "maximum": 1 },
+              "h": { "maximum": 1 }
+            }
+          }
+        },
+        {
+          "if": { "properties": { "unit": { "const": "px" } }, "required": ["unit"] },
+          "then": {
+            "properties": {
+              "x": { "type": "integer", "maximum": 16384 },
+              "y": { "type": "integer", "maximum": 16384 },
+              "w": { "type": "integer", "maximum": 16384 },
+              "h": { "type": "integer", "maximum": 16384 }
+            }
+          }
+        }
+      ]
+    },
+    "layout": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "name", "type"],
+      "description": "Un layout: grid (righe/colonne con pesi opzionali per split trascinabili) oppure canvas (zone libere).",
+      "properties": {
+        "id": { "$ref": "#/$defs/layoutId" },
+        "name": { "type": "string", "minLength": 1, "maxLength": 64, "description": "Nome mostrato dall'indicatore al cambio layout." },
+        "type": {
+          "enum": ["grid", "canvas"],
+          "description": "grid = split orizzontali/verticali (righe/colonne); canvas = zone libere in coordinate."
+        },
+        "rows": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 16,
+          "description": "Numero di righe (solo type=grid)."
+        },
+        "columns": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 16,
+          "description": "Numero di colonne (solo type=grid)."
+        },
+        "rowWeights": {
+          "$ref": "#/$defs/weights",
+          "description": "Pesi delle righe (solo type=grid): abilita split non uniformi con divisori trascinabili. Lunghezza attesa = rows."
+        },
+        "columnWeights": {
+          "$ref": "#/$defs/weights",
+          "description": "Pesi delle colonne (solo type=grid). Lunghezza attesa = columns."
+        },
+        "zones": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 64,
+          "description": "Zone libere (solo type=canvas).",
+          "items": { "$ref": "#/$defs/zone" }
+        },
+        "spacing": { "$ref": "#/$defs/spacing" },
+        "monitor": {
+          "type": ["string", "null"],
+          "pattern": "^[A-Za-z0-9-]{1,64}$",
+          "description": "Output di riferimento opzionale (es. 'DP-1'). null/assente = layout valido su qualsiasi output. Rilevante soprattutto per zone con unit='px'."
+        },
+        "source": {
+          "enum": ["built-in", "custom"],
+          "default": "custom",
+          "description": "'built-in' per i preset distribuiti col daemon (id riservati), 'custom' per layout dell'utente."
+        }
+      },
+      "allOf": [
+        {
+          "if": { "properties": { "type": { "const": "grid" } }, "required": ["type"] },
+          "then": { "required": ["rows", "columns"] }
+        },
+        {
+          "if": { "properties": { "type": { "const": "canvas" } }, "required": ["type"] },
+          "then": { "required": ["zones"] }
+        }
+      ]
+    }
+  },
+  "examples": [
+    {
+      "version": 1,
+      "layouts": [
+        {
+          "id": "grid-2x2-custom",
+          "name": "Griglia 2x2",
+          "type": "grid",
+          "rows": 2,
+          "columns": 2,
+          "rowWeights": [0.6, 0.4],
+          "columnWeights": [0.5, 0.5],
+          "spacing": { "around": 8, "between": 8 },
+          "source": "custom"
+        },
+        {
+          "id": "canvas-left-right",
+          "name": "Canvas due colonne",
+          "type": "canvas",
+          "zones": [
+            { "id": "left", "name": "Sinistra", "unit": "fraction", "x": 0, "y": 0, "w": 0.5, "h": 1 },
+            { "id": "right", "name": "Destra", "unit": "fraction", "x": 0.5, "y": 0, "w": 0.5, "h": 1 }
+          ],
+          "spacing": { "around": 0, "between": 8 },
+          "monitor": "DP-1",
+          "source": "custom"
+        }
+      ]
+    }
+  ]
+}

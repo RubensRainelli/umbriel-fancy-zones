@@ -1,0 +1,99 @@
+# Noctalia-Umbriel FancyZones
+
+[![License: PEFL v1.0](https://raw.githubusercontent.com/RubensRainelli/pefl-license-spec/main/badges/pefl-badge-red.svg)](LICENSE)
+
+**[Italiano](README.it.md)**
+
+FancyZones-style window snapping for your Wayland desktop — snap windows into
+zones with a hotkey, a bar widget, or a click, and design your own layouts with
+a visual editor.
+
+## What is this?
+
+Noctalia-Umbriel FancyZones brings FancyZones-style window snapping to
+**Umbriel** (Wayland compositor) with the **Noctalia** shell: arrange windows
+in grid zones, move between them with hotkeys, and create custom layouts with
+a visual editor — all integrated with Noctalia through a bar widget, a zone
+overlay, and an interactive editor.
+
+## Key features
+
+- **Grid and canvas layouts** — built-in grids (2×2, 3×3), rows, columns,
+  `priority-grid` and `focus`, plus unlimited custom layouts.
+- **Single and multi-zone snapping** — snap a window to one zone or to the
+  bounding box of several zones (e.g. zones 1+2 = top half).
+- **Zone cycling** — move the focused window to the previous/next zone with
+  `Mod+Page_Up` / `Mod+Page_Down`.
+- **Zone overlay** — a semi-transparent picture of the active layout on
+  screen; click a zone to snap into it.
+- **Visual editor** — split, merge, delete and resize zones; type sizes in
+  `%` or `px` with the real pixel size shown live while you type.
+- **Bar widget** — a `layout` icon in the Noctalia bar opens the control
+  panel (workspace layout, default preset, workspace mode, editor).
+- **Configurable hotkeys** — all chords are defined in
+  `~/.config/umbriel/config.toml`.
+- **Multilingual** — documentation and plugin strings in English and Italian.
+- **PEFL license** — free for personal, educational and non-profit use.
+
+## Installation
+
+1. **Binaries** — copy `umbriel-fz` and `fzctl` into `~/.local/bin/` (make
+   sure that directory is in your `PATH`). The easiest way is the provided
+   script: `./integration/install.sh`.
+2. **Plugin** — copy the plugin folder into
+   `~/.local/share/noctalia/plugins/umbriel-fz-zones/`, then enable it in
+   Noctalia (Settings → Plugins, or
+   `noctalia msg plugins enable umbriel-fz/zones`).
+3. **Keybinds** — add the snap chords to `~/.config/umbriel/config.toml`
+   (ready-made snippets are in `integration/umbriel/config-snippets.toml`),
+   then run `umbriel config validate && umbriel config-reload`.
+4. **Service (optional)** — start the daemon automatically at login with the
+   user systemd unit: `systemctl --user enable --now umbriel-fz.service`.
+
+Verify everything works: `fzctl ping` should answer `pong` in under 100 ms.
+
+📖 Full step-by-step guide: [Tutorial (EN)](docs/TUTORIAL.md) ·
+[Tutorial (IT)](docs/TUTORIAL.it.md)
+
+## Usage
+
+- **Bar widget** — click the **layout** icon in the Noctalia bar to open the
+  control panel: pick the layout for the current workspace, apply a default
+  preset, change the workspace mode, or open the visual editor.
+
+  ![Widget and panel](docs/images/widget-panel.svg)
+
+- **Zone overlay** — press `Mod+Shift+Space` to show the zone overlay; click
+  a zone to snap the focused window into it.
+
+  ![Zone overlay](docs/images/overlay-zones.svg)
+
+- **Zone editor** — press `Mod+Shift+E` to design a custom layout: split
+  (`s` / `Shift+S`), merge (`m`), delete (`d`), drag dividers, type sizes in
+  `%` or `px`, then save or cancel.
+- **Hotkeys** — `Mod+Shift+1`…`4` snap to zones 1–4, `Mod+Shift+B` snaps to a
+  bounding box, `Mod+Page_Up`/`Down` cycle zones, `Mod+Shift+[`/`]` switch
+  layouts. All chords are configurable.
+
+📖 Full usage guide with screenshots: [Tutorial (EN)](docs/TUTORIAL.md) ·
+[Tutorial (IT)](docs/TUTORIAL.it.md)
+
+## Documentation
+
+- [Tutorial (EN)](docs/TUTORIAL.md) — install and use, step by step.
+- [Tutorial (IT)](docs/TUTORIAL.it.md) — the same guide in Italian.
+- [Architecture](docs/architecture.md) — how the daemon, plugin and
+  compositor talk.
+- [IPC protocol](docs/ipc-protocol.md) — the JSON-line protocol used by
+  `fzctl` and the plugin.
+- [IPC capabilities](docs/ipc-capabilities.md) — what the daemon can and
+  cannot do.
+
+## License
+
+Released under the
+[Personal and Educational Free License (PEFL) v1.0](LICENSE) — free for
+personal, domestic, educational, academic and non-profit use; corporate use
+requires written authorization and a fee from the author.
+
+**Author:** Rubens Rainelli — [github.com/RubensRainelli](https://github.com/RubensRainelli/)

@@ -1,0 +1,112 @@
+# =============================================================================
+# Snippet di configurazione Umbriel — Noctalia-Umbriel FancyZones
+# =============================================================================
+#
+# Questo file è un COLLEZIONE DI SNIPPET: ogni blocco andrebbe incollato in
+# ~/.config/umbriel/config.toml (config utente di Umbriel 1.1.0).
+# È tenuto sintatticamente valido come TOML per poter essere verificato
+# automaticamente, ma NON va incollato intero: scegli i blocchi che ti servono.
+#
+# Avvertenze generali:
+#  - Definire [keybinds] in config.toml SOSTITUISCE l'intero set built-in di
+#    keybind: se hai già keybind personalizzati, uniscili in un unico blocco
+#    [keybinds] invece di incollare questo sopra il tuo.
+#  - Dopo ogni modifica: `umbriel config validate` (deve restare `ok`) e
+#    `umbriel config-reload` (oppure riavvia il compositor).
+#  - I comandi `spawn fzctl ...` presuppongono che `fzctl` sia in PATH
+#    (~/.local/bin) e che il daemon `umbriel-fz` sia in esecuzione
+#    (vedi integration/systemd/README.md o `fzctl daemon` manuale).
+#  - Sintassi chord: https://docs.noctalia.dev/umbriel/keybinds/
+# =============================================================================
+
+# -----------------------------------------------------------------------------
+# SNIPPET 1 — Keybind per lo snap FancyZones
+# Dove incollarlo: in ~/.config/umbriel/config.toml, in un blocco [keybinds]
+# (unico: se ne hai già uno, aggiungi solo le righe mancanti).
+# repeat = false: tenere premuto il chord NON deve ripetere l'azione.
+# -----------------------------------------------------------------------------
+[keybinds]
+# Snap della finestra focus nella zona 1..4 del layout attivo
+"Mod+Shift+1" = { action = "spawn fzctl snap --zone 1", repeat = false }
+"Mod+Shift+2" = { action = "spawn fzctl snap --zone 2", repeat = false }
+"Mod+Shift+3" = { action = "spawn fzctl snap --zone 3", repeat = false }
+"Mod+Shift+4" = { action = "spawn fzctl snap --zone 4", repeat = false }
+# Bounding box: unisce due o più zone (es. zone 1+2 = metà superiore)
+# Adatta la lista di zone al layout che usi: `fzctl layout show <id>`.
+"Mod+Shift+b" = { action = "spawn fzctl snap --zones 1,2", repeat = false }
+# Cycling: passa dalla zona corrente alla successiva/precedente (con wrap)
+# Le chord usano i nomi keysym XKB di Umbriel (underscore ammessi: verificato
+# con `umbriel config validate` su Umbriel 1.1.0, che accetta "Mod+Page_Up"
+# e rifiuta "Mod+Shift+PageUp"). I default di layout-hotkeys.json sono allineati.
+"Mod+Page_Up" = { action = "spawn fzctl cycle-prev", repeat = false }
+"Mod+Page_Down" = { action = "spawn fzctl cycle-next", repeat = false }
+# Cambio layout attivo per l'output della finestra focus
+"Mod+Shift+bracketleft" = { action = "spawn fzctl layout prev", repeat = false }
+"Mod+Shift+bracketright" = { action = "spawn fzctl layout next", repeat = false }
+# Overlay zone (mostra/nasconde la layer del plugin Noctalia)
+"Mod+Shift+space" = { action = "spawn fzctl overlay toggle", repeat = false }
+# Editor zone interattivo (plugin Noctalia)
+"Mod+Shift+e" = { action = "spawn fzctl editor open", repeat = false }
+
+# -----------------------------------------------------------------------------
+# SNIPPET 2 — Workspace "rec" in stacking
+# Dove incollarlo: in ~/.config/umbriel/config.toml come array-of-tables.
+# Necessario perché lo snap funziona su workspace tiled: il daemon esegue
+# comunque `workspace-set-layout stacking` di garanzia, ma averlo in config
+# rende lo stato stabile tra i riavvii. Se "rec" è già definito nella tua
+# config, NON incollare questo blocco (evita workspace duplicati).
+# -----------------------------------------------------------------------------
+[[workspace]]
+name = "rec"
+layout.mode = "stacking"
+
+# -----------------------------------------------------------------------------
+# SNIPPET 3 — Window rule di esempio per Vivaldi
+# Dove incollarlo: in ~/.config/umbriel/config.toml come array-of-tables.
+# Adatta: `match.app_id` è un regex sull'app_id della finestra
+# (verificabile con `umbriel windows --json`), le coordinate di
+# default_position sono px logici relativi alla usable area dell'output,
+# default_floating_size_px è in px (non frazione).
+# Nota: per lo snap "intelligente" di Vivaldi (zona + workspace corretti)
+# usa anche la regola del daemon:
+#   fzctl rules set vivaldi-stable --layout grid-2x2-custom --zone 1 \
+#       --workspace rec --auto-apply
+# -----------------------------------------------------------------------------
+[[window_rule]]
+match.app_id = "^vivaldi-stable$"
+match.layout = "stacking"
+default_floating = true
+default_floating_size_px.width = 1704
+default_floating_size_px.height = 664
+default_position.anchor = "top_left"
+default_position.x = 8
+default_position.y = 42
+default_workspace = "rec"
+default_focused = true
+
+# -----------------------------------------------------------------------------
+# SNIPPET 4 — Hot corner: top-left = snap zona 1
+# Dove incollarlo: in ~/.config/umbriel/config.toml.
+# Angoli disponibili: top_left, top_right, bottom_left, bottom_right.
+# delay_ms = tempo in cui il puntatore deve fermarsi nell'angolo prima
+# che l'azione scatti (adatta a gusto). Abilita con enabled = true.
+# -----------------------------------------------------------------------------
+[hot_corners.top_left]
+action = "spawn fzctl snap --zone 1"
+enabled = true
+delay_ms = 300
+
+# -----------------------------------------------------------------------------
+# SNIPPET 5 (opzionale) — Struts e gap di layout
+# Dove incollarlo: in ~/.config/umbriel/config.toml.
+# NB: `gap` vale per i tile, NON per le floating: lo spacing tra zone
+# floating lo incorpora il daemon (spacing.around/between nei layout).
+# Gli struts riducono la usable area: se usi la barra Noctalia come
+# layer-shell, di solito non servono struts (default 0).
+# -----------------------------------------------------------------------------
+[layout]
+gap = 8
+struts.top = 0
+struts.bottom = 0
+struts.left = 0
+struts.right = 0

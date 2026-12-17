@@ -1,0 +1,45 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 440" font-family="sans-serif">
+  <defs>
+    <marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#64748b"/>
+    </marker>
+  </defs>
+  <rect width="1000" height="440" fill="#f8fafc"/>
+  <text x="500" y="32" text-anchor="middle" font-size="18" font-weight="bold" fill="#1e293b">How the pieces fit together</text>
+
+  <rect x="30" y="60" width="210" height="80" rx="10" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.5"/>
+  <text x="135" y="95" text-anchor="middle" font-size="15" font-weight="bold" fill="#1e293b">Umbriel keybinds</text>
+  <text x="135" y="118" text-anchor="middle" font-size="12" fill="#64748b">hot corners</text>
+
+  <rect x="30" y="220" width="210" height="80" rx="10" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.5"/>
+  <text x="135" y="255" text-anchor="middle" font-size="15" font-weight="bold" fill="#1e293b">fzctl</text>
+  <text x="135" y="278" text-anchor="middle" font-size="12" fill="#64748b">thin CLI client</text>
+
+  <rect x="400" y="160" width="230" height="120" rx="12" fill="#eef2ff" stroke="#6366f1" stroke-width="2"/>
+  <text x="515" y="205" text-anchor="middle" font-size="16" font-weight="bold" fill="#312e81">umbriel-fz</text>
+  <text x="515" y="228" text-anchor="middle" font-size="12" fill="#64748b">daemon (Rust)</text>
+  <text x="515" y="248" text-anchor="middle" font-size="12" fill="#64748b">zone engine</text>
+
+  <rect x="770" y="160" width="200" height="120" rx="12" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.5"/>
+  <text x="870" y="212" text-anchor="middle" font-size="16" font-weight="bold" fill="#1e293b">Umbriel</text>
+  <text x="870" y="235" text-anchor="middle" font-size="12" fill="#64748b">Wayland compositor</text>
+
+  <rect x="400" y="340" width="230" height="80" rx="12" fill="#f5f3ff" stroke="#8b5cf6" stroke-width="2"/>
+  <text x="515" y="372" text-anchor="middle" font-size="15" font-weight="bold" fill="#4c1d95">Noctalia plugin</text>
+  <text x="515" y="395" text-anchor="middle" font-size="11" fill="#64748b">widget · panel · overlay · editor</text>
+
+  <line x1="135" y1="140" x2="135" y2="213" stroke="#64748b" stroke-width="2" marker-end="url(#arr)"/>
+  <text x="147" y="182" font-size="12" fill="#64748b">spawn</text>
+
+  <line x1="240" y1="255" x2="393" y2="227" stroke="#64748b" stroke-width="2" marker-end="url(#arr)"/>
+  <text x="288" y="232" font-size="12" fill="#64748b">IPC socket</text>
+
+  <line x1="630" y1="220" x2="763" y2="220" stroke="#64748b" stroke-width="2" marker-start="url(#arr)" marker-end="url(#arr)"/>
+  <text x="697" y="208" text-anchor="middle" font-size="12" fill="#64748b">subscribe + action</text>
+
+  <line x1="515" y1="340" x2="515" y2="287" stroke="#64748b" stroke-width="2" marker-start="url(#arr)" marker-end="url(#arr)"/>
+  <text x="527" y="318" font-size="12" fill="#64748b">events + requests</text>
+
+  <path d="M 630 380 C 770 380 870 345 870 287" fill="none" stroke="#64748b" stroke-width="2" marker-end="url(#arr)"/>
+  <text x="762" y="362" text-anchor="middle" font-size="12" fill="#64748b">noctalia.umbriel.action()</text>
+</svg>

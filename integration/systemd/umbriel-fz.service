@@ -1,0 +1,48 @@
+# =============================================================================
+# umbriel-fz.service — unit systemd --user per il daemon Noctalia-Umbriel
+# FancyZones (Umbriel 1.1.0 + Noctalia 5.8.0, Arch/CachyOS)
+# =============================================================================
+# Installazione (vedi integration/systemd/README.md):
+#   mkdir -p ~/.config/systemd/user
+#   cp integration/systemd/umbriel-fz.service ~/.config/systemd/user/
+#   systemctl --user daemon-reload
+#   systemctl --user enable --now umbriel-fz.service
+# =============================================================================
+
+[Unit]
+Description=Umbriel FancyZones — daemon zone snapping per Umbriel
+# Il daemon è l'unico proprietario dello stato zone: va avviato una sola
+# volta per sessione utente (niente istanze multiple).
+Documentation=file://%h/Dev/umbiel-fancy-zones/integration/README.md
+
+# Il daemon parla con il socket del compositor nella sessione utente:
+# deve partire dopo l'avvio della sessione grafica.
+After=graphical-session.target
+Wants=graphical-session.target
+
+[Service]
+Type=simple
+# %h = $HOME dell'utente: il binario è installato in ~/.local/bin
+ExecStart=%h/.local/bin/umbriel-fz daemon
+Restart=on-failure
+RestartSec=2
+# Il daemon gestisce già il reconnect verso Umbriel con backoff
+# (100 ms → 5 s): non serve Restart su altri condizioni.
+
+# Socket del daemon: $XDG_RUNTIME_DIR/umbriel-fz.sock (%t = XDG_RUNTIME_DIR
+# nelle unit utente). Il path di default è già quello, quindi di norma
+# NON serve alcun Environment. Decommenta solo se vuoi un override:
+#Environment=UMBRIEL_FZ_SOCKET=%t/umbriel-fz.sock
+
+# Il socket Umbriel è $UMBRIEL_SOCKET o $XDG_RUNTIME_DIR/umbriel-$WAYLAND_DISPLAY.sock:
+# nelle unit utente systemd le variabili della sessione grafica NON sono
+# ereditate. Se il daemon non trova il socket di Umbriel, decommenta e
+# adatta (oppure usa un wrapper che fa `systemctl --user import-environment`):
+#Environment=UMBRIEL_SOCKET=%t/umbriel-wayland-1.sock
+
+# Log via journal: journalctl --user -u umbriel-fz.service -f
+StandardOutput=journal
+StandardError=journal
+
+[Install]
+WantedBy=graphical-session.target

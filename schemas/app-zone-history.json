@@ -1,0 +1,96 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://umbriel-fz.local/schemas/app-zone-history.json",
+  "title": "App-zone history — Noctalia-Umbriel FancyZones",
+  "description": "Ultima zona/layout per app_id, ispirato ad app-zone-history.json di FancyZones, con estensione per le regole per app: un'entry con autoApply=true diventa una regola (es. Vivaldi → zona 1 del layout grid-2x2-custom sul workspace 'rec'). Il daemon applica le regole quando vede la finestra focus con app_id corrispondente (debounce: finestra stabile per ≥2 snapshot consecutivi).",
+  "type": "object",
+  "required": ["version", "entries"],
+  "additionalProperties": false,
+  "properties": {
+    "version": {
+      "type": "integer",
+      "const": 1,
+      "description": "Versione del formato file."
+    },
+    "entries": {
+      "type": "array",
+      "maxItems": 256,
+      "description": "Una entry per app_id. Due entry non possono avere lo stesso appId: il daemon rifiuta con errore `duplicate-app`.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["appId", "lastApplied"],
+        "properties": {
+          "appId": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9._-]{1,128}$",
+            "description": "app_id della finestra (campo `app_id` delle entry windows di Umbriel, es. 'vivaldi-stable', 'firefox')."
+          },
+          "layoutId": {
+            "type": ["string", "null"],
+            "pattern": "^[a-z0-9][a-z0-9_-]{0,63}$",
+            "description": "Ultimo layout usato dall'app (o da applicare se autoApply=true)."
+          },
+          "zoneId": {
+            "type": ["string", "null"],
+            "pattern": "^[a-z0-9][a-z0-9_-]{0,31}$",
+            "description": "Ultima zona usata dall'app (id o indice 1-based come stringa)."
+          },
+          "autoApply": {
+            "type": "boolean",
+            "default": false,
+            "description": "true = regola attiva: il daemon applica layout/zona automaticamente quando la finestra focus corrisponde ad appId."
+          },
+          "workspace": {
+            "type": ["string", "null"],
+            "maxLength": 64,
+            "description": "Se valorizzato, la finestra viene spostata su questo workspace (window-move-to-workspace) prima dello snap. Es. 'rec'."
+          },
+          "output": {
+            "type": ["string", "null"],
+            "pattern": "^[A-Za-z0-9-]{1,64}$",
+            "description": "Output di riferimento per la geometria; null = output della finestra."
+          },
+          "lastApplied": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Timestamp ISO 8601 (UTC) dell'ultima applicazione."
+          },
+          "applyCount": {
+            "type": "integer",
+            "minimum": 0,
+            "default": 0,
+            "description": "Contatore di applicazioni (utile per debug/telemetria locale)."
+          }
+        }
+      }
+    }
+  },
+  "examples": [
+    {
+      "version": 1,
+      "entries": [
+        {
+          "appId": "vivaldi-stable",
+          "layoutId": "grid-2x2-custom",
+          "zoneId": "1",
+          "autoApply": true,
+          "workspace": "rec",
+          "output": null,
+          "lastApplied": "2026-12-17T11:30:00Z",
+          "applyCount": 14
+        },
+        {
+          "appId": "firefox",
+          "layoutId": "columns-2",
+          "zoneId": "2",
+          "autoApply": false,
+          "workspace": null,
+          "output": null,
+          "lastApplied": "2026-12-16T20:15:00Z",
+          "applyCount": 3
+        }
+      ]
+    }
+  ]
+}

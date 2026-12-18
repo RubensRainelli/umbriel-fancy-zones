@@ -4,6 +4,8 @@
 
 **[Italiano](README.it.md)**
 
+<video src="docs/images/demo.mp4" autoplay loop muted playsinline width="640" controls></video>
+
 FancyZones-style window snapping for your Wayland desktop — snap windows into
 zones with a hotkey, a bar widget, or a click, and design your own layouts with
 a visual editor.
@@ -41,9 +43,8 @@ overlay, and an interactive editor.
 - **Bar widget** — a `layout` icon in the Noctalia bar opens the control
   panel (workspace layout, default preset, workspace mode, editor); a
   **Nuovo layout** button in the panel footer opens the editor in
-  new-layout mode (hidden when the active layout is already custom), and
-  right-clicking a custom layout offers edit (delete is disabled — the
-  daemon has no delete command).
+  new-layout mode, and right-clicking a custom layout offers edit (delete
+  is disabled — the daemon has no delete command).
 - **Configurable hotkeys** — all chords are defined in
   `~/.config/umbriel/config.toml`.
 - **Multilingual** — documentation and plugin strings in English and Italian.

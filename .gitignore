@@ -23,3 +23,6 @@ node_modules/
 # --- Editor/OS noise ---
 *.swp
 .DS_Store
+
+# --- Source media (not for publication) ---
+Umbriel-Fancy-Zones.mp4

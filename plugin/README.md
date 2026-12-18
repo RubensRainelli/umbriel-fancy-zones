@@ -33,7 +33,7 @@ supporto fino a 63) su **Umbriel 1.1.0** (Arch/CachyOS).
 | `overlay.luau` | Layer overlay: disegna le zone (px logici) con `layer.render(ui.*)`, theming live via `noctalia.getColor`, click→snap in modalità editor |
 | `editor.luau` | Layer editor interattivo: interazioni mouse stile FancyZones via `ui.pixelStream` (linea che segue il puntatore, click sinistro = seleziona zona, Shift+click = taglia, Ctrl+click = elimina, drag divisori con posizionamento assoluto), split/merge, key sink tastiera (nodo nascosto 1×1 fuori dalla toolbar), toolbar come primo figlio della column (il pixelStream sta sotto, non la copre) con campo `ui.input` per il nome del layout (incluso in `editor.save`), salva/cancella il layout |
 | `widget.luau` | Widget bar: glyph statica `layout` (Tabler), al click apre il pannello `zones-panel` con `noctalia.togglePanel` |
-| `panel.luau` | Pannello di controllo: layout del workspace attuale, preset di default, modalità workspace (`noctalia.umbriel.action`), editor visuale; bottone **Nuovo layout** nel footer (nascosto se il layout attivo è già `custom`) e right-click su layout personalizzato → menu contestuale (Modifica; Elimina disabilitato) |
+| `panel.luau` | Pannello di controllo: layout del workspace attuale, preset di default, modalità workspace (`noctalia.umbriel.action`), editor visuale; bottone **Nuovo layout** sempre visibile nel footer e right-click su layout personalizzato → menu contestuale (Modifica; Elimina disabilitato) |
 | `transport.luau` | Modulo condiviso: trasporto plugin→daemon tramite **mailbox su file** (vedi sotto) |
 | `translations/en.json`, `translations/it.json` | Etichelle/descrizioni delle impostazioni (chiavi di traduzione obbligatorie per lo schema `[[setting]]`) |
 
@@ -296,8 +296,8 @@ layout. Le etichette sono chiavi di traduzione in `translations/*.json`
   corpo della zona focus quella zona (`onClick` del `ui.column`).
 - **Nuovo layout e right-click nel pannello**: il bottone **Nuovo layout**
   del footer (glyph "plus", variant primary) chiama `editor.open` con
-  payload vuoto = modalità nuovo layout, ed è nascosto quando il layout
-  attivo è già personale (`source == "custom"`). Il right-click su un layout
+  payload vuoto = modalità nuovo layout. Il bottone è sempre visibile,
+  indipendentemente dal layout attivo. Il right-click su un layout
   personalizzato apre `panel.openContextMenu` con header (nome), "Modifica"
   (→ `openEditor(layoutId)`), separatore ed "Elimina" con `enabled=false`
   (label "Elimina (non supportato dal daemon)"): il delete è DISABILITATO

@@ -35,31 +35,44 @@ fn overlay_outputs() -> &'static Mutex<HashSet<String>> {
 /// Output di destinazione: `--output <nome>` oppure output della finestra
 /// focus (fallback: primo output enabled).
 fn resolve_output(d: &Daemon, req: &Value) -> Result<String, (String, String)> {
-    if let Some(o) = str_field(req, "output") {
-        return Ok(o);
-    }
-    if let Ok(w) = snap::resolve_window(d, req) {
-        if let Some(o) = snap::window_out_ws(&w).0 {
-            return Ok(o);
-        }
-    }
-    let st = d.umbriel.state();
-    st.outputs
-        .iter()
-        .find(|o| o.get("enabled").and_then(|x| x.as_bool()) == Some(true))
-        .or_else(|| st.outputs.first())
-        .and_then(|o| o.get("name").and_then(|x| x.as_str()))
-        .map(|s| s.to_string())
-        .ok_or_else(|| ("internal".to_string(), "nessun output disponibile".to_string()))
+    resolve_target(d, req).map(|(o, _)| o)
+}
+
+/// Target (output, workspace) per la risoluzione del layout attivo:
+/// `--output`/`--workspace` dalla richiesta, altrimenti output+workspace
+/// della finestra focus (fallback output: primo output enabled). Il
+/// workspace è necessario perché `resolve_binding` possa matchare i
+/// binding specifici per workspace (senza, si casca nel binding
+/// globale/default — il bug dell'overlay "sempre columns-3").
+fn resolve_target(d: &Daemon, req: &Value) -> Result<(String, Option<String>), (String, String)> {
+    let (win_out, win_ws) = match snap::resolve_window(d, req) {
+        Ok(w) => snap::window_out_ws(&w),
+        Err(_) => (None, None),
+    };
+    let output = str_field(req, "output")
+        .or(win_out)
+        .or_else(|| {
+            let st = d.umbriel.state();
+            st.outputs
+                .iter()
+                .find(|o| o.get("enabled").and_then(|x| x.as_bool()) == Some(true))
+                .or_else(|| st.outputs.first())
+                .and_then(|o| o.get("name").and_then(|x| x.as_str()))
+                .map(|s| s.to_string())
+        });
+    let output =
+        output.ok_or_else(|| ("internal".to_string(), "nessun output disponibile".to_string()))?;
+    let workspace = str_field(req, "workspace").or(win_ws);
+    Ok((output, workspace))
 }
 
 /// Handler `overlay show`: push evento `overlay.show` con le geometrie zone.
 pub fn handle_overlay_show(d: &Daemon, req: &Value) -> Value {
-    let output = match resolve_output(d, req) {
-        Ok(o) => o,
+    let (output, workspace) = match resolve_target(d, req) {
+        Ok(t) => t,
         Err((code, msg)) => return snap::err_json(&code, &msg),
     };
-    let layout = match snap::active_layout(d, Some(&output), None) {
+    let layout = match snap::active_layout(d, Some(&output), workspace.as_deref()) {
         Ok(l) => l,
         Err((code, msg)) => return snap::err_json(&code, &msg),
     };

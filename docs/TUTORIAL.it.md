@@ -47,8 +47,7 @@ Clicca l'icona **layout** nella barra di Noctalia per aprire il pannello di
 controllo. Da lì puoi: scegliere il layout del workspace attuale, applicare un
 preset di default, cambiare la modalità workspace e aprire l'editor visuale.
 Nel footer del pannello c'è il bottone **Nuovo layout** (glyph "plus") che
-apre l'editor in modalità nuovo layout; è nascosto quando il layout attivo è
-già personale (`source == "custom"`). Il right-click su un layout
+apre l'editor in modalità nuovo layout. Il right-click su un layout
 personalizzato apre un menu contestuale con il nome, **Modifica** e
 **Elimina** disabilitato (il daemon non espone un comando di eliminazione).
 La lista dei layout scorre (scroll), ma il footer è un nodo fratello dello

@@ -229,6 +229,13 @@ local function findZoneIndex(id)
 	return nil
 end
 
+--- Zona con l'id dato (o nil). Usata da applyDividerRatio per ridimensionare
+--- tutte le zone di un divisore senza passare dagli indici.
+local function zoneById(id)
+	local i = findZoneIndex(id)
+	return i and zones[i] or nil
+end
+
 --- Ritorna l'indice (1-based) della zona che contiene il punto (fx, fy),
 --- oppure nil. Usato dal click mouse (selezione/split/delete alla posizione).
 local function findZoneAt(fx, fy)
@@ -301,13 +308,62 @@ local function fracToPxH(f)
 	return (tonumber(f) or 0) * usableH()
 end
 
---- Issue 3: trova il divisore sotto il puntatore. Scansiona le coppie di
---- zone adiacenti (che condividono un bordo) e ritorna il divisore più
---- vicino a (fx, fy) entro 16 px logici, come soglia di hover. Il
---- divisore è descritto come {aId, bId, axis, boxX, boxY, boxW, boxH,
---- ratio}: la coppia di zone unite dal bordo condiviso, la loro bounding
---- box e la posizione del bordo (ratio 0..1 dentro la box). Nil se il
---- puntatore non è vicino ad nessun divisore.
+--- BUGFIX "divisore sbagliato": raccoglie TUTTE le zone che toccano una
+--- linea divisore (bordo condiviso) e le classifica nei due lati della
+--- linea. axis = "h": linea verticale a x=edge → sideA = zone a sinistra
+--- (il loro bordo destro è sulla linea), sideB = zone a destra (il loro
+--- bordo sinistro è sulla linea). axis = "v": linea orizzontale a y=edge →
+--- sideA = sopra, sideB = sotto. Ritorna {axis, sideA, sideB, boxLo, boxHi,
+--- spanLo, spanHi} o nil se nessun bordo coincide con la linea. Serve così
+--- applyDividerRatio per ridimensionare tutte le zone toccate dalla linea,
+--- non solo una coppia (dopo un secondo taglio i lati hanno span diversi).
+local function collectDividerSides(axis, edge)
+	local tol = (axis == "h") and (2 / usableW()) or (2 / usableH())
+	local sideA, sideB = {}, {}
+	local boxLo, boxHi = math.huge, -math.huge
+	local spanLo, spanHi = math.huge, -math.huge
+	for _, z in ipairs(zones) do
+		if axis == "h" then
+			-- Linea verticale: bordo destro di una zona (= sideA) o bordo
+			-- sinistro di un'altra (= sideB) coincide con la linea.
+			if math.abs((z.x + z.w) - edge) <= tol then
+				table.insert(sideA, z.id)
+				boxLo = math.min(boxLo, z.x); boxHi = math.max(boxHi, z.x + z.w)
+				spanLo = math.min(spanLo, z.y); spanHi = math.max(spanHi, z.y + z.h)
+			elseif math.abs(z.x - edge) <= tol then
+				table.insert(sideB, z.id)
+				boxLo = math.min(boxLo, z.x); boxHi = math.max(boxHi, z.x + z.w)
+				spanLo = math.min(spanLo, z.y); spanHi = math.max(spanHi, z.y + z.h)
+			end
+		else
+			-- Linea orizzontale: bordo basso di una zona (= sideA) o bordo
+			-- alto di un'altra (= sideB) coincide con la linea.
+			if math.abs((z.y + z.h) - edge) <= tol then
+				table.insert(sideA, z.id)
+				boxLo = math.min(boxLo, z.y); boxHi = math.max(boxHi, z.y + z.h)
+				spanLo = math.min(spanLo, z.x); spanHi = math.max(spanHi, z.x + z.w)
+			elseif math.abs(z.y - edge) <= tol then
+				table.insert(sideB, z.id)
+				boxLo = math.min(boxLo, z.y); boxHi = math.max(boxHi, z.y + z.h)
+				spanLo = math.min(spanLo, z.x); spanHi = math.max(spanHi, z.x + z.w)
+			end
+		end
+	end
+	if #sideA == 0 or #sideB == 0 then
+		return nil
+	end
+	return { axis = axis, sideA = sideA, sideB = sideB,
+		boxLo = boxLo, boxHi = boxHi, spanLo = spanLo, spanHi = spanHi }
+end
+
+--- Issue 3 + BUGFIX "divisore sbagliato": trova il divisore sotto il
+--- puntatore. Scansiona le coppie di zone adiacenti (che condividono un
+--- bordo) e ritorna il divisore più vicino a (fx, fy) entro 16 px logici.
+--- A DIFFERENZA della versione precedente NON richiede span uguali: basta
+--- che i span si sovrappongano, così un divisore resta individuabile anche
+--- dopo un secondo taglio perpendicolare (lati con altezze/larghezze
+--- diverse). Il descriptor riporta sideA/sideB (tutte le zone toccate dalla
+--- linea) così il drag ridimensiona esattamente quelle zone.
 local function findDividerAt(fx, fy)
 	local threshPx = 16
 	local edgeTolPx = 2
@@ -315,67 +371,71 @@ local function findDividerAt(fx, fy)
 	for i = 1, #zones do
 		for j = i + 1, #zones do
 			local a, b = zones[i], zones[j]
-			-- Divisore verticale: stesso span verticale, il bordo destro di
-			-- una tocca il bordo sinistro dell'altra.
-			if math.abs(a.y - b.y) * usableH() <= edgeTolPx
-				and math.abs(a.h - b.h) * usableH() <= edgeTolPx then
-				local edge
-				if math.abs((a.x + a.w) - b.x) * usableW() <= edgeTolPx then
-					edge = a.x + a.w
-				elseif math.abs((b.x + b.w) - a.x) * usableW() <= edgeTolPx then
-					edge = b.x + b.w
-				end
-				if edge then
-					local minY = math.min(a.y, b.y)
-					local maxY = math.max(a.y + a.h, b.y + b.h)
-					if fy >= minY - threshPx / usableH() and fy <= maxY + threshPx / usableH() then
-						local d = math.abs(fx - edge) * usableW()
-						if d <= threshPx and d < bestDist then
-							local boxX = math.min(a.x, b.x)
-							local boxW = math.max(a.x + a.w, b.x + b.w) - boxX
-							if boxW > 0 then
-								bestDist = d
-								best = { aId = a.id, bId = b.id, axis = "h",
-									boxX = boxX, boxY = minY,
-									boxW = boxW, boxH = maxY - minY,
-									ratio = (edge - boxX) / boxW }
-							end
-						end
+			-- Divisore verticale (axis "h"): il bordo destro di una tocca il
+			-- bordo sinistro dell'altra; gli span verticali devono sovrapporsi.
+			local vEdge
+			if math.abs((a.x + a.w) - b.x) * usableW() <= edgeTolPx then
+				vEdge = a.x + a.w
+			elseif math.abs((b.x + b.w) - a.x) * usableW() <= edgeTolPx then
+				vEdge = b.x + b.w
+			end
+			if vEdge then
+				local sides = collectDividerSides("h", vEdge)
+				if sides and fy >= sides.spanLo - threshPx / usableH()
+					and fy <= sides.spanHi + threshPx / usableH() then
+					local d = math.abs(fx - vEdge) * usableW()
+					if d <= threshPx and d < bestDist then
+						bestDist = d
+						sides.edge = vEdge
+						sides.aId = a.id
+						sides.bId = b.id
+						best = sides
 					end
 				end
 			end
-			-- Divisore orizzontale: stesso span orizzontale, il bordo basso
-			-- di una tocca il bordo alto dell'altra.
-			if math.abs(a.x - b.x) * usableW() <= edgeTolPx
-				and math.abs(a.w - b.w) * usableW() <= edgeTolPx then
-				local edge
-				if math.abs((a.y + a.h) - b.y) * usableH() <= edgeTolPx then
-					edge = a.y + a.h
-				elseif math.abs((b.y + b.h) - a.y) * usableH() <= edgeTolPx then
-					edge = b.y + b.h
-				end
-				if edge then
-					local minX = math.min(a.x, b.x)
-					local maxX = math.max(a.x + a.w, b.x + b.w)
-					if fx >= minX - threshPx / usableW() and fx <= maxX + threshPx / usableW() then
-						local d = math.abs(fy - edge) * usableH()
-						if d <= threshPx and d < bestDist then
-							local boxY = math.min(a.y, b.y)
-							local boxH = math.max(a.y + a.h, b.y + b.h) - boxY
-							if boxH > 0 then
-								bestDist = d
-								best = { aId = a.id, bId = b.id, axis = "v",
-									boxX = minX, boxY = boxY,
-									boxW = maxX - minX, boxH = boxH,
-									ratio = (edge - boxY) / boxH }
-							end
-						end
+			-- Divisore orizzontale (axis "v"): il bordo basso di una tocca il
+			-- bordo alto dell'altra; gli span orizzontali devono sovrapporsi.
+			local hEdge
+			if math.abs((a.y + a.h) - b.y) * usableH() <= edgeTolPx then
+				hEdge = a.y + a.h
+			elseif math.abs((b.y + b.h) - a.y) * usableH() <= edgeTolPx then
+				hEdge = b.y + b.h
+			end
+			if hEdge then
+				local sides = collectDividerSides("v", hEdge)
+				if sides and fx >= sides.spanLo - threshPx / usableW()
+					and fx <= sides.spanHi + threshPx / usableW() then
+					local d = math.abs(fy - hEdge) * usableH()
+					if d <= threshPx and d < bestDist then
+						bestDist = d
+						sides.edge = hEdge
+						sides.aId = a.id
+						sides.bId = b.id
+						best = sides
 					end
 				end
 			end
 		end
 	end
-	return best
+	if not best then
+		return nil
+	end
+	-- Costruisci il descriptor completo (box + ratio + membri dei lati).
+	if best.axis == "h" then
+		local span = best.boxHi - best.boxLo
+		return { aId = best.aId, bId = best.bId, axis = "h",
+			boxX = best.boxLo, boxW = span,
+			boxY = best.spanLo, boxH = best.spanHi - best.spanLo,
+			ratio = (span > 0) and ((best.edge - best.boxLo) / span) or 0.5,
+			sideA = best.sideA, sideB = best.sideB }
+	else
+		local span = best.boxHi - best.boxLo
+		return { aId = best.aId, bId = best.bId, axis = "v",
+			boxX = best.spanLo, boxW = best.spanHi - best.spanLo,
+			boxY = best.boxLo, boxH = span,
+			ratio = (span > 0) and ((best.edge - best.boxLo) / span) or 0.5,
+			sideA = best.sideA, sideB = best.sideB }
+	end
 end
 
 --- Dimensione di una zona nell'unità attiva: px (arrotondati) oppure %
@@ -501,6 +561,12 @@ local function splitFocused(axis)
 		boxY = z.y,
 		boxW = z.w,
 		boxH = z.h,
+		ratio = ratio,
+		-- sideA = lato "iniziale" (a: sinistra/semplice), sideB = lato
+		-- "finale" (b: destra/sotto). applyDividerRatio usa queste liste per
+		-- ridimensionare le zone giuste anche con più di due zone a bordo.
+		sideA = { a.id },
+		sideB = { b.id },
 	}
 	splitRatio = ratio
 	focusedIndex = focusedIndex -- la zona A è ora in focusedIndex
@@ -509,10 +575,14 @@ local function splitFocused(axis)
 end
 
 --- Applica un ratio a un divisore (descriptor di findDividerAt o splitPair):
---- aggiorna la geometria delle due zone della coppia. Issue 1: il clamp
---- (margine 0.05..0.95 + MIN_ZONE_PX per metà) vive qui; se il divisore è
---- quello attivo (splitPair) anche splitRatio viene aggiornato, così hover,
---- pulsanti toolbar e drag restano coerenti.
+--- aggiorna la geometria di TUTTE le zone il cui bordo sta sulla linea del
+--- divisore. Issue 1: il clamp (margine 0.05..0.95 + MIN_ZONE_PX per metà)
+--- vive qui; se il divisore è quello attivo (splitPair) anche splitRatio
+--- viene aggiornato, così hover, pulsanti toolbar e drag restano coerenti.
+--- BUGFIX "divisore sbagliato": invece della sola coppia (aId, bId) si
+--- usano sideA/sideB (tutte le zone con un bordo sulla linea), così il drag
+--- ridimensiona esattamente le zone che QUEL divisore tocca, anche quando un
+--- lato è formato da più zone (es. dopo un secondo taglio perpendicolare).
 local function applyDividerRatio(div, ratio)
 	if not div then
 		return
@@ -529,20 +599,57 @@ local function applyDividerRatio(div, ratio)
 	if div == splitPair then
 		splitRatio = r
 	end
-	local ai = findZoneIndex(div.aId)
-	local bi = findZoneIndex(div.bId)
-	if not ai or not bi then
-		return
-	end
-	local a, b = zones[ai], zones[bi]
+	-- Posizione della linea dopo il drag (frazione della usable area).
+	local newEdge
 	if div.axis == "h" then
-		a.w = div.boxW * r
-		b.w = div.boxW * (1 - r)
-		b.x = div.boxX + a.w
+		newEdge = div.boxX + div.boxW * r
 	else
-		a.h = div.boxH * r
-		b.h = div.boxH * (1 - r)
-		b.y = div.boxY + a.h
+		newEdge = div.boxY + div.boxH * r
+	end
+	if div.sideA and div.sideB then
+		-- sideA: zone il cui bordo finale è sulla linea → seguono la linea
+		-- (bordo iniziale fisso). sideB: zone il cui bordo iniziale è sulla
+		-- linea → il bordo iniziale si sposta, quello opposto resta fisso.
+		for _, id in ipairs(div.sideA) do
+			local z = zoneById(id)
+			if z then
+				if div.axis == "h" then
+					z.w = math.max(newEdge - z.x, 0.001)
+				else
+					z.h = math.max(newEdge - z.y, 0.001)
+				end
+			end
+		end
+		for _, id in ipairs(div.sideB) do
+			local z = zoneById(id)
+			if z then
+				if div.axis == "h" then
+					local oldRight = z.x + z.w
+					z.x = newEdge
+					z.w = math.max(oldRight - newEdge, 0.001)
+				else
+					local oldBottom = z.y + z.h
+					z.y = newEdge
+					z.h = math.max(oldBottom - newEdge, 0.001)
+				end
+			end
+		end
+	else
+		-- Fallback difensivo (descriptor senza lati): vecchia logica a coppia.
+		local ai = findZoneIndex(div.aId)
+		local bi = findZoneIndex(div.bId)
+		if ai and bi then
+			local a, b = zones[ai], zones[bi]
+			if div.axis == "h" then
+				a.w = div.boxW * r
+				b.w = div.boxW * (1 - r)
+				b.x = div.boxX + a.w
+			else
+				a.h = div.boxH * r
+				b.h = div.boxH * (1 - r)
+				b.y = div.boxY + a.h
+			end
+		end
 	end
 	inputKey = inputKey + 1
 	render()
@@ -1361,29 +1468,22 @@ local function requestUsableAreaFromStatus()
 	end)
 end
 
---- BUGFIX "area superiore inutilizzabile": la layer editor è full-screen e la
---- toolbar in cima copriva la barra Noctalia (usable area 3440x1360+0+34 →
---- barra 34 px) più una fascia di canvas. Configuriamo la layer perché
---- coincida con la usable area (margins = inset rispetto ai bordi
---- dell'output, plugin_api 36): la toolbar resta SOTTO la barra, le zone
---- partono sotto la toolbar e il preview è mappato sulla usable area reale.
---- Se il payload non contiene usableArea non tocchiamo i margins
---- (comportamento precedente, full-screen).
+--- Toolbar a +0+0 (richiesta utente): la layer editor è full-screen
+--- (margins = 0 su tutti i lati), quindi la toolbar — primo figlio in flow —
+--- sta nell'angolo in alto a sinistra dello schermo, SOPRA la barra
+--- Noctalia. Le zone restano mappate sulla usable area (usableW/usableH)
+--- e partono sotto la toolbar. La funzione resta chiamata con la usable
+--- area dal payload/status, ma i margins sono fissi a 0.
 applyUsableAreaMargins = function(ua)
 	if type(ua) ~= "table" then
 		return
 	end
-	local ow, oh = outputSize()
-	local ux = tonumber(ua.x) or 0
-	local uy = tonumber(ua.y) or 0
-	local uw = tonumber(ua.w) or ow
-	local uh = tonumber(ua.h) or oh
 	noctalia.layer.configure("editor", {
 		margins = {
-			top = math.max(0, uy),
-			bottom = math.max(0, oh - (uy + uh)),
-			left = math.max(0, ux),
-			right = math.max(0, ow - (ux + uw)),
+			top = 0,
+			bottom = 0,
+			left = 0,
+			right = 0,
 		},
 	})
 end

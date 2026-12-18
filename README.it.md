@@ -4,6 +4,8 @@
 
 **[English](README.md)**
 
+<video src="docs/images/demo.mp4" autoplay loop muted playsinline width="640" controls></video>
+
 Snapping di finestre stile FancyZones per il tuo desktop Wayland — aggancia
 le finestre in zone con una scorciatoia da tastiera, un widget nella barra o
 un click, e crea layout personalizzati con un editor visuale.
@@ -43,9 +45,9 @@ widget nella barra, un overlay delle zone e un editor interattivo.
 - **Widget nella barra** — un'icona `layout` nella barra di Noctalia apre il
   pannello di controllo (layout del workspace, preset di default, modalità
   workspace, editor); nel footer del pannello il bottone **Nuovo layout**
-  apre l'editor in modalità nuovo layout (nascosto se il layout attivo è già
-  personale), e il right-click su un layout personalizzato offre Modifica
-  (Elimina è disabilitato: il daemon non espone un comando di eliminazione).
+  apre l'editor in modalità nuovo layout, e il right-click su un layout
+  personalizzato offre Modifica (Elimina è disabilitato: il daemon non
+  espone un comando di eliminazione).
 - **Hotkey configurabili** — tutte le chord sono definite in
   `~/.config/umbriel/config.toml`.
 - **Multilingue** — documentazione e stringhe del plugin in inglese e italiano.

@@ -29,9 +29,8 @@
 --      {action="workspace-set-layout", layout=<mode>} (stacking/scrolling/
 --      dwindle/master).
 --   d. Editor visuale                → daemon `editor.open`.
---   e. Nuovo layout                  → bottone nel footer, visibile solo se
---      il layout attivo NON è personale (source ~= "custom"); apre
---      `editor.open` senza layoutId (modalità creazione).
+--   e. Nuovo layout                  → bottone nel footer, SEMPRE visibile;
+--      apre `editor.open` senza layoutId (modalità creazione).
 --   f. Right-click su layout personale → `panel.openContextMenu` nativo
 --      (Modifica; Elimina disabilitato: il daemon non espone un comando
 --      di eliminazione — vedi dispatch.rs, nessun layout.delete).
@@ -182,19 +181,6 @@ function onLayoutMenuAction(actionId, layoutId)
 	-- il registry legge custom-layouts.json solo all'avvio, nessun watcher).
 end
 
---- Il layout attivo è un layout personale (source == "custom")?
-local function activeIsCustom()
-	if type(status) ~= "table" or type(layouts) ~= "table" then
-		return false
-	end
-	for _, l in ipairs(layouts) do
-		if l.id == status.activeLayout then
-			return l.source == "custom"
-		end
-	end
-	return false
-end
-
 -- ---------------------------------------------------------------------------
 -- Render
 -- ---------------------------------------------------------------------------
@@ -322,26 +308,29 @@ render = function()
 		end,
 	}))
 
-	-- (d) Footer: nuovo layout (solo se il layout attivo NON è personale),
-	-- editor visuale, aggiornamento, impostazioni.
+	-- (d) Footer: nuovo layout, editor visuale, aggiornamento, impostazioni.
+	-- Tutti i bottoni del footer sono SEMPRE visibili (nessuna condizione):
+	-- l'utente deve poter aprire l'editor zone in qualsiasi momento, anche
+	-- quando il layout attivo è personale (source == "custom").
 	-- Il footer è UN NODO FRATELLO dello scroll (non un figlio suo): così
 	-- resta SEMPRE visibile in fondo al pannello. Prima era dentro lo
 	-- scroll: con 10 layout il contenuto (~750 px) superava max_height
 	-- (680 px) e il footer finiva sotto il fold, invisibile se lo scroll
 	-- non veniva usato (issue utente: "i nuovi pulsanti non si vedono").
 	local footerButtons = {}
-	if not activeIsCustom() then
-		-- Issue 1: "nuovo layout" → editor.open SENZA layoutId = modalità
-		-- creazione (daemon editor.rs: layoutId assente → bozza vuota).
-		-- Nascosto se l'utente è già su un layout personale (source="custom").
-		table.insert(footerButtons, ui.button({
-			text = noctalia.tr("panel.new_layout"),
-			glyph = "plus",
-			variant = "primary",
-			tooltip = noctalia.tr("panel.new_layout_tooltip"),
-			onClick = function() openEditor(nil) end,
-		}))
-	end
+	-- Issue 1: "nuovo layout" → editor.open SENZA layoutId = modalità
+	-- creazione (daemon editor.rs: layoutId assente → bozza vuota).
+	-- Sempre visibile: la condizione `not activeIsCustom()` è stata rimossa
+	-- perché rendeva il bottone invisibile quando l'utente era su un layout
+	-- personale (issue utente: "il widget non ha un tasto per aprire
+	-- l'editor zone").
+	table.insert(footerButtons, ui.button({
+		text = noctalia.tr("panel.new_layout"),
+		glyph = "plus",
+		variant = "primary",
+		tooltip = noctalia.tr("panel.new_layout_tooltip"),
+		onClick = function() openEditor(nil) end,
+	}))
 	table.insert(footerButtons, ui.button({ text = noctalia.tr("panel.visual_editor"), glyph = "layout-grid", tooltip = noctalia.tr("panel.visual_editor_tooltip"), onClick = function() openEditor() end }))
 	-- Aggiorna/Impostazioni: solo glyph per stare in 420 px di larghezza
 	-- (con il testo il footer sforava e i pulsanti a destra venivano clippati).

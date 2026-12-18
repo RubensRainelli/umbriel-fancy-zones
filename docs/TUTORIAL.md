@@ -40,8 +40,7 @@ Click the **layout** icon in the Noctalia bar to open the control panel. From
 there you can: pick the layout for the current workspace, apply a default
 preset, change the workspace mode, and open the visual editor.
 The panel footer has a **Nuovo layout** button (plus glyph) that opens the
-editor in new-layout mode; it is hidden when the active layout is already a
-custom one (`source == "custom"`). Right-clicking a custom layout opens a
+editor in new-layout mode. Right-clicking a custom layout opens a
 context menu with its name, **Modifica** (edit it) and a disabled **Elimina**
 entry (the daemon does not expose a delete command).
 The layout list scrolls, but the footer is a sibling of the scroll (not inside

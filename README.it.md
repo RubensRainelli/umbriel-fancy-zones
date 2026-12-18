@@ -8,7 +8,10 @@
 
 Snapping di finestre stile FancyZones per il tuo desktop Wayland — aggancia
 le finestre in zone con una scorciatoia da tastiera, un widget nella barra o
-un click, e crea layout personalizzati con un editor visuale.
+un click, e crea layout personalizzati con un **editor visuale**: progetta con
+il mouse — click, drag e divisione delle zone — proprio come FancyZones.
+
+<img src="docs/images/noctalia-fancyzones-thumbnail.webp" alt="Noctalia-Umbriel FancyZones" width="640">
 
 ## Cos'è?
 
@@ -52,6 +55,31 @@ widget nella barra, un overlay delle zone e un editor interattivo.
   `~/.config/umbriel/config.toml`.
 - **Multilingue** — documentazione e stringhe del plugin in inglese e italiano.
 - **Licenza PEFL** — gratuita per uso personale, educativo e no-profit.
+
+## Scorciatoie da tastiera
+
+L'editor visuale è pensato per il mouse — click, drag e divisione delle zone
+proprio come FancyZones — mentre queste scorciatoie da tastiera velocizzano lo
+snapping e la modifica. Tutte le chord sono configurabili in
+`~/.config/umbriel/config.toml`.
+
+![Scorciatoie da tastiera](docs/images/shortcuts.webp)
+
+**Window snapping**
+
+- `Mod+Shift+1`…`4` — aggancia alle zone 1–4
+- `Mod+Shift+B` — aggancia al bounding box
+- `Mod+Page_Up` / `Mod+Page_Down` — passa tra le zone
+- `Mod+Shift+[` / `Mod+Shift+]` — cambia layout
+- `Mod+Shift+Tab` — overlay delle zone
+- `Mod+Shift+E` — editor visuale
+
+**Editor**
+
+- `S` / `Shift+S` — dividi orizzontale / verticale
+- `M` — unisci
+- `D` — elimina la zona sotto il puntatore
+- `Esc` — chiudi l'editor
 
 ## Installazione
 

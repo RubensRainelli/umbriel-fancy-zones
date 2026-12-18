@@ -8,7 +8,10 @@
 
 FancyZones-style window snapping for your Wayland desktop — snap windows into
 zones with a hotkey, a bar widget, or a click, and design your own layouts with
-a visual editor.
+a **visual editor**: click, drag and split zones with the mouse, just like
+FancyZones.
+
+<img src="docs/images/noctalia-fancyzones-thumbnail.webp" alt="Noctalia-Umbriel FancyZones" width="640">
 
 ## What is this?
 
@@ -49,6 +52,30 @@ overlay, and an interactive editor.
   `~/.config/umbriel/config.toml`.
 - **Multilingual** — documentation and plugin strings in English and Italian.
 - **PEFL license** — free for personal, educational and non-profit use.
+
+## Keyboard shortcuts
+
+The visual editor is designed for the mouse — click, drag and split zones just
+like FancyZones — while these keyboard shortcuts speed up snapping and
+editing. All chords are configurable in `~/.config/umbriel/config.toml`.
+
+![Keyboard shortcuts](docs/images/shortcuts.webp)
+
+**Window snapping**
+
+- `Mod+Shift+1`…`4` — snap to zones 1–4
+- `Mod+Shift+B` — snap to bounding box
+- `Mod+Page_Up` / `Mod+Page_Down` — cycle zones
+- `Mod+Shift+[` / `Mod+Shift+]` — switch layouts
+- `Mod+Shift+Tab` — zone overlay
+- `Mod+Shift+E` — visual editor
+
+**Editor**
+
+- `S` / `Shift+S` — split horizontal / vertical
+- `M` — merge
+- `D` — delete zone under pointer
+- `Esc` — close editor
 
 ## Installation
 

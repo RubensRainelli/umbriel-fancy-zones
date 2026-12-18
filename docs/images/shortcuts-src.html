@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html, body { width: 960px; height: 600px; overflow: hidden; }
+  body {
+    background: #070722;
+    font-family: "Inter", "Segoe UI", system-ui, -apple-system, sans-serif;
+    color: #ffffff;
+    position: relative;
+  }
+  /* dot grid */
+  .dots {
+    position: absolute; inset: 0;
+    background-image: radial-gradient(rgba(169,174,254,0.16) 1px, transparent 1.4px);
+    background-size: 26px 26px;
+    background-position: 8px 8px;
+  }
+  /* aurora glows */
+  .aurora {
+    position: absolute; inset: 0; overflow: hidden;
+  }
+  .aurora::before {
+    content: ""; position: absolute; width: 720px; height: 420px;
+    left: -180px; top: -220px;
+    background: radial-gradient(closest-side, rgba(169,174,254,0.34), rgba(169,174,254,0.10) 55%, transparent 75%);
+    filter: blur(10px);
+  }
+  .aurora::after {
+    content: ""; position: absolute; width: 640px; height: 400px;
+    right: -160px; bottom: -200px;
+    background: radial-gradient(closest-side, rgba(126,242,201,0.20), rgba(126,242,201,0.06) 55%, transparent 75%);
+    filter: blur(10px);
+  }
+  .glow-mid {
+    position: absolute; width: 560px; height: 300px;
+    left: 50%; top: -140px; transform: translateX(-50%);
+    background: radial-gradient(closest-side, rgba(169,174,254,0.16), transparent 72%);
+    filter: blur(14px);
+  }
+  /* vignette */
+  .vignette {
+    position: absolute; inset: 0;
+    background: radial-gradient(ellipse at center, transparent 55%, rgba(2,2,14,0.55) 100%);
+  }
+  .stage {
+    position: relative; z-index: 2;
+    width: 100%; height: 100%;
+    padding: 34px 48px 30px;
+    display: flex; flex-direction: column;
+  }
+  header { text-align: center; margin-bottom: 22px; }
+  h1 {
+    font-size: 34px; font-weight: 800; letter-spacing: 0.5px;
+    background: linear-gradient(92deg, #ffffff 30%, #a9aefe 75%, #7ef2c9 100%);
+    -webkit-background-clip: text; background-clip: text;
+    -webkit-text-fill-color: transparent; color: transparent;
+  }
+  .subtitle {
+    margin-top: 6px; font-size: 13.5px; font-weight: 500;
+    color: rgba(255,255,255,0.55); letter-spacing: 2.5px; text-transform: uppercase;
+  }
+  .subtitle .dot { color: #7ef2c9; }
+  .columns { display: flex; gap: 26px; flex: 1; }
+  .panel {
+    flex: 1;
+    background: rgba(13,13,42,0.55);
+    border: 1px solid rgba(169,174,254,0.22);
+    border-radius: 18px;
+    padding: 20px 22px 16px;
+    backdrop-filter: blur(4px);
+    box-shadow: 0 0 40px rgba(169,174,254,0.07), inset 0 1px 0 rgba(255,255,255,0.06);
+    display: flex; flex-direction: column;
+  }
+  .panel h2 {
+    font-size: 13px; font-weight: 700; letter-spacing: 2.2px; text-transform: uppercase;
+    color: #a9aefe; margin-bottom: 14px; display: flex; align-items: center; gap: 9px;
+  }
+  .panel h2 .pip {
+    width: 8px; height: 8px; border-radius: 50%;
+    background: #7ef2c9; box-shadow: 0 0 10px rgba(126,242,201,0.9);
+  }
+  .panel.editor h2 { color: #7ef2c9; }
+  .panel.editor h2 .pip { background: #a9aefe; box-shadow: 0 0 10px rgba(169,174,254,0.9); }
+  .rows { display: flex; flex-direction: column; gap: 9.5px; flex: 1; justify-content: space-evenly; }
+  .row { display: flex; align-items: center; gap: 12px; }
+  .keys { display: flex; align-items: center; gap: 5px; flex-shrink: 0; }
+  .plus { color: rgba(255,255,255,0.4); font-size: 12px; font-weight: 600; }
+  .slash { color: rgba(255,255,255,0.35); font-size: 12px; }
+  kbd {
+    display: inline-flex; align-items: center; justify-content: center;
+    min-width: 30px; height: 27px; padding: 0 8px;
+    font-family: "JetBrains Mono", "SF Mono", "Cascadia Code", Consolas, monospace;
+    font-size: 12.5px; font-weight: 600; color: #ffffff;
+    background: linear-gradient(180deg, rgba(169,174,254,0.22), rgba(169,174,254,0.10));
+    border: 1px solid rgba(169,174,254,0.55);
+    border-bottom-width: 2.5px;
+    border-radius: 7px;
+    box-shadow: 0 0 12px rgba(169,174,254,0.22), inset 0 1px 0 rgba(255,255,255,0.18);
+    white-space: nowrap;
+  }
+  .editor kbd {
+    background: linear-gradient(180deg, rgba(126,242,201,0.18), rgba(126,242,201,0.07));
+    border-color: rgba(126,242,201,0.5);
+    box-shadow: 0 0 12px rgba(126,242,201,0.16), inset 0 1px 0 rgba(255,255,255,0.15);
+  }
+  .desc { font-size: 13.5px; color: rgba(255,255,255,0.82); font-weight: 500; line-height: 1.25; }
+  .desc b { color: #ffffff; font-weight: 700; }
+  .desc .mint { color: #7ef2c9; font-weight: 600; }
+</style>
+</head>
+<body>
+  <div class="dots"></div>
+  <div class="aurora"></div>
+  <div class="glow-mid"></div>
+  <div class="vignette"></div>
+  <div class="stage">
+    <header>
+      <h1>Keyboard shortcuts</h1>
+      <div class="subtitle">Noctalia <span class="dot">✦</span> FancyZones</div>
+    </header>
+    <div class="columns">
+      <div class="panel">
+        <h2><span class="pip"></span>Window snapping</h2>
+        <div class="rows">
+          <div class="row">
+            <div class="keys"><kbd>Mod</kbd><span class="plus">+</span><kbd>Shift</kbd><span class="plus">+</span><kbd>1</kbd><span class="plus">…</span><kbd>4</kbd></div>
+            <div class="desc">Snap to <b>zones 1–4</b></div>
+          </div>
+          <div class="row">
+            <div class="keys"><kbd>Mod</kbd><span class="plus">+</span><kbd>Shift</kbd><span class="plus">+</span><kbd>B</kbd></div>
+            <div class="desc">Snap to <b>bounding box</b> <span class="mint">(zones 1+2)</span></div>
+          </div>
+          <div class="row">
+            <div class="keys"><kbd>Mod</kbd><span class="plus">+</span><kbd>Page Up</kbd><span class="slash">/</span><kbd>Page Down</kbd></div>
+            <div class="desc"><b>Cycle</b> through zones</div>
+          </div>
+          <div class="row">
+            <div class="keys"><kbd>Mod</kbd><span class="plus">+</span><kbd>Shift</kbd><span class="plus">+</span><kbd>[</kbd><span class="slash">/</span><kbd>]</kbd></div>
+            <div class="desc"><b>Switch</b> layouts</div>
+          </div>
+          <div class="row">
+            <div class="keys"><kbd>Mod</kbd><span class="plus">+</span><kbd>Shift</kbd><span class="plus">+</span><kbd>Tab</kbd></div>
+            <div class="desc">Toggle <b>zone overlay</b></div>
+          </div>
+          <div class="row">
+            <div class="keys"><kbd>Mod</kbd><span class="plus">+</span><kbd>Shift</kbd><span class="plus">+</span><kbd>E</kbd></div>
+            <div class="desc">Open <b>visual editor</b></div>
+          </div>
+        </div>
+      </div>
+      <div class="panel editor">
+        <h2><span class="pip"></span>Editor</h2>
+        <div class="rows">
+          <div class="row">
+            <div class="keys"><kbd>S</kbd><span class="slash">/</span><kbd>Shift</kbd><span class="plus">+</span><kbd>S</kbd></div>
+            <div class="desc"><b>Split</b> horizontal / vertical</div>
+          </div>
+          <div class="row">
+            <div class="keys"><kbd>M</kbd></div>
+            <div class="desc"><b>Merge</b> zones</div>
+          </div>
+          <div class="row">
+            <div class="keys"><kbd>D</kbd></div>
+            <div class="desc"><b>Delete</b> zone under pointer</div>
+          </div>
+          <div class="row">
+            <div class="keys"><kbd>Esc</kbd></div>
+            <div class="desc"><b>Close</b> editor</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</body>
+</html>

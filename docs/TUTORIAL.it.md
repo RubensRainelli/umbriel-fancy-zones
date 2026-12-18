@@ -64,18 +64,27 @@ cliccando una zona nell'overlay, oppure usare le scorciatoie qui sotto.
 Premi `Mod+Shift+E` (o clicca **Open visual editor** nel pannello) per creare
 un layout personalizzato:
 
-- **Dividi** una zona in orizzontale (`s`) o verticale (`Shift+S`).
-- **Trascina i divisori** (le maniglie tonde) per ridimensionare le zone.
-- **Unisci** due zone (`m`) o **elimina** una: premi `d` oppure clicca il
-  pulsante **×** sulla zona. Dopo una cancellazione le zone rimanenti si
-  ri-tesellano automaticamente a griglia, senza lasciare spazi vuoti.
+- **Muovi il mouse** sull'editor: una linea verticale segue il puntatore.
+  **Click sinistro** taglia la zona alla posizione cliccata, stile FancyZones.
+- **Click destro** commuta la linea su orizzontale; un click sinistro taglia
+  allora in alto/basso.
+- **Trascina i divisori** col mouse per ridimensionare le zone: un movimento
+  oltre 8 px conta come drag, altrimenti il gesto è un click. Non serve
+  nessun modificatore, quindi funziona anche CTRL+drag.
+- Le scorciatoie da tastiera funzionano ancora: **dividi** una zona in
+  orizzontale (`s`) o verticale (`Shift+S`), **unisci** due zone (`m`),
+  **elimina** una: premi `d` oppure clicca il pulsante **×** sulla zona. Dopo
+  una cancellazione le zone rimanenti si ri-tesellano automaticamente a
+  griglia, senza lasciare spazi vuoti.
+- Le zone non sono mai più piccole di **200×200 px**: split e drag dei
+  divisori vengono limitati per rispettare il minimo.
 - Digita le dimensioni in **%** o **px** — l'editor mostra le dimensioni reali
   in pixel in tempo reale.
 - **Salva** per conservare il layout, oppure **Annulla** per scartarlo. La
-  toolbar occupa due righe (96 px in totale) così tutti i controlli sono
-  visibili, ognuno con il proprio tooltip. Nota: su Noctalia 5.8.0 le layer
-  ricevono i tasti solo tramite controlli focusati, e `Esc` viene scartato dal
-  runtime dei controlli prima di arrivare all'editor — l'uscita garantita è il
+  toolbar è una singola riga compatta (48 px) su tutta la larghezza, con un
+  tooltip per ogni controllo. Nota: su Noctalia 5.8.0 le layer ricevono i
+  tasti solo tramite controlli focusati, e `Esc` viene scartato dal runtime
+  dei controlli prima di arrivare all'editor — l'uscita garantita è il
   pulsante **Annulla**.
 
 ![Editor delle zone](images/editor.svg)

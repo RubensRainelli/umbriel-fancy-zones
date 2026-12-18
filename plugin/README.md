@@ -31,7 +31,7 @@ supporto fino a 63) su **Umbriel 1.1.0** (Arch/CachyOS).
 | `plugin.toml` | Manifest: 2 entry `[[layer]]` (`overlay`, `editor`, entrambe lazy) + 1 entry `[[service]]` (`bridge`, sempre viva) + 1 entry `[[widget]]` (`zones`) + 1 entry `[[panel]]` (`zones-panel`) + schema `[[setting]]` |
 | `bridge.luau` | Service persistente: riceve gli eventi push del daemon, mostra/nasconde le layer, inoltra i payload via `noctalia.state`, debounce OSD `layout.changed`, polling fallback della mailbox |
 | `overlay.luau` | Layer overlay: disegna le zone (px logici) con `layer.render(ui.*)`, theming live via `noctalia.getColor`, click→snap in modalità editor |
-| `editor.luau` | Layer editor interattivo: split/merge/divisori, key sink tastiera (`ui.input` focusato), salva/cancella il layout |
+| `editor.luau` | Layer editor interattivo: interazioni mouse stile FancyZones via `ui.pixelStream` (linea che segue il puntatore, click per dividere alla posizione, drag divisori), split/merge, key sink tastiera (`ui.input` focusato), salva/cancella il layout |
 | `widget.luau` | Widget bar: glyph statica `layout` (Tabler), al click apre il pannello `zones-panel` con `noctalia.togglePanel` |
 | `panel.luau` | Pannello di controllo: layout del workspace attuale, preset di default, modalità workspace (`noctalia.umbriel.action`), editor visuale |
 | `transport.luau` | Modulo condiviso: trasporto plugin→daemon tramite **mailbox su file** (vedi sotto) |
@@ -176,6 +176,7 @@ https://docs.noctalia.dev/noctalia/v5.8.0/plugins/development/plugin-api/):
 | `height = "content"` + `max_height` sull'entry `[[panel]]` | 42 |
 | `noctalia.umbriel.action(request, cb)` (modalità workspace) | 45 |
 | `ui.segmented` (selettore modalità workspace) | 60 |
+| `ui.pixelStream` (superficie mouse dell'editor: coordinate puntatore 0..1) | 40 |
 
 Il minimo tecnico sarebbe 52; **61** è il livello più recente introdotto in
 Noctalia 5.8.0 (`selectAll` su `ui.input`) ed è compatibile con 5.8.0 (supporta
@@ -235,11 +236,31 @@ layout. Le etichette sono chiavi di traduzione in `translations/*.json`
   ri-tesellate a griglia (`reflowZones` in `editor.luau`: 1-2 zone → una
   riga; altrimenti `rows = ceil(sqrt(n))`, ogni riga tesa su tutta la
   larghezza), così non esiste mai un'area senza zone.
+- **Interazioni mouse reali dell'editor** (`ui.pixelStream`, plugin_api 40):
+  è l'unico controllo delle layer con coordinate del puntatore
+  (`onPointerMove`/`onPointerDown`/`onPointerUp`/`onRightClick` con x,y
+  normalizzati 0..1). Il "companion process" richiesto dal protocollo è il
+  daemon Rust stesso (`daemon/src/daemon/companion.rs`): listener SEQPACKET su
+  `$XDG_RUNTIME_DIR/umbriel-fz-editor.sock` (override `UMBRIEL_FZ_EDITOR_SOCK`)
+  che risponde a ogni REQUEST con un frame RGBA trasparente 640×360 (double
+  buffer memfd via SCM_RIGHTS), così il controllo è invisibile ma attivo sopra
+  le zone. Con questo: una linea verticale segue il puntatore, il click
+  sinistro taglia alla posizione cliccata (`splitAtPoint`), il click destro
+  commuta la linea su orizzontale, e `onPointerDown/Move/Up` tracciano il drag
+  dei divisori (soglia >8 px distingue drag da click; i modificatori non sono
+  necessari, quindi CTRL+drag è un superset). Limite minimo zona 200×200 px
+  rispettato (`clampRatioForMinSize`).
+- **Limiti residui del mouse**: il pixelStream sopra le zone intercetta il
+  puntatore, quindi l'`onHover` delle zone non scatta più (la linea del mouse
+  sostituisce l'feedback hover) e il pulsante "×" dentro ogni zona resta
+  esposto ma coperto dal pixelStream: il delete avviene via pulsante della
+  toolbar o tasto `d`. I modificatori (CTRL/Alt/Shift) non sono rilevabili
+  dalle layer, ma il drag del divisore non li richiede.
 - **Delete col mouse**: `onRightClick` esiste solo su `ui.button` (doc
   declarative-ui), non su `ui.column`/`row`/`box` dove stanno le zone; ogni
   zona ha quindi un piccolo pulsante "×" (`ui.button`) che la elimina con
-  reflow. Il click sinistro sul corpo della zona focus quella zona
-  (`onClick` del `ui.column`).
+  reflow (oggi coperto dal pixelStream, vedi sopra). Il click sinistro sul
+  corpo della zona focus quella zona (`onClick` del `ui.column`).
 - **Posizionamento assoluto delle zone**: il sistema `ui.*` è flexbox; ogni
   zona è un `ui.column` con size esplicita e `translateX`/`translateY` che
   compensa la posizione di flow (somma delle altezze precedenti).
@@ -247,9 +268,11 @@ layout. Le etichette sono chiavi di traduzione in `translations/*.json`
   show e tick di 2 s), quindi il cambio tema shell si riflette senza riavvio.
 - **Preview dell'editor**: le zone sono disegnate in frazioni della usable
   area mappate sui pixel logici dell'output (`noctalia.outputs()`); la toolbar
-  (due righe da 48 px, totale 96 px) occupa i primi 96 px in flow, quindi la
-  preview ha un offset di 96 px rispetto alla posizione reale a schermo (le
-  geometrie definitive sono calcolate dal daemon).
+  (UNA riga compatta da 48 px: gap 4, padding 4, slider 90 px, campi W/H
+  72 px, key sink 24 px, tutti i controlli `controlSize="sm"`, etichette
+  verbose sostituite da tooltip) occupa i primi 48 px in flow su tutta la
+  larghezza, quindi la preview ha un offset di 48 px rispetto alla posizione
+  reale a schermo (le geometrie definitive sono calcolate dal daemon).
 
 ## Debug
 

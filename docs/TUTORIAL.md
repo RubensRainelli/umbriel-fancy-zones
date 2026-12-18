@@ -57,17 +57,26 @@ the overlay, or use the hotkeys below.
 Press `Mod+Shift+E` (or click **Open visual editor** in the panel) to design a
 custom layout:
 
-- **Split** a zone horizontally (`s`) or vertically (`Shift+S`).
-- **Drag the dividers** (the round handles) to resize zones.
-- **Merge** two zones (`m`) or **delete** one: press `d` or click the **×**
-  button on the zone. After a delete the remaining zones automatically
-  re-tile into a gap-free grid (no empty space is left behind).
+- **Move the mouse** over the editor: a vertical line follows the pointer.
+  **Left-click** splits the zone at the clicked position, FancyZones-style.
+- **Right-click** flips the line to horizontal; a left-click then splits
+  top/bottom.
+- **Drag the dividers** with the mouse to resize zones: a movement over
+  8 px counts as a drag, otherwise the gesture is a click. No modifier is
+  needed, so CTRL+drag works too.
+- Keyboard shortcuts still work: **split** a zone horizontally (`s`) or
+  vertically (`Shift+S`), **merge** two zones (`m`), **delete** one: press
+  `d` or click the **×** button on the zone. After a delete the remaining
+  zones automatically re-tile into a gap-free grid (no empty space is left
+  behind).
+- Zones are never smaller than **200×200 px**: splits and divider drags are
+  clamped to respect the minimum.
 - Type sizes in **%** or **px** — the editor shows the real pixel size live.
-- **Save** to keep the layout, or **Cancel** to discard it. The toolbar spans
-  two rows (96 px total) so all controls are visible, each with a tooltip.
-  Note: on Noctalia 5.8.0 layers only receive keys through focused controls,
-  and `Esc` is discarded by the control runtime before reaching the editor —
-  the guaranteed way out is the **Cancel** button.
+- **Save** to keep the layout, or **Cancel** to discard it. The toolbar is a
+  single compact row (48 px) spanning the full width, with a tooltip on every
+  control. Note: on Noctalia 5.8.0 layers only receive keys through focused
+  controls, and `Esc` is discarded by the control runtime before reaching the
+  editor — the guaranteed way out is the **Cancel** button.
 
 ![Zone editor](images/editor.svg)
 

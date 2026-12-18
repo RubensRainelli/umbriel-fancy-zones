@@ -26,11 +26,13 @@ widget nella barra, un overlay delle zone e un editor interattivo.
   successiva con `Mod+Page_Up` / `Mod+Page_Down`.
 - **Overlay delle zone** — un'immagine semi-trasparente del layout attivo sullo
   schermo; clicca una zona per agganciarvici.
-- **Editor visuale** — dividi, unisci, elimina e ridimensiona le zone;
-  elimina una zona con il tasto `d` o il suo pulsante **×** (le zone
-  rimanenti si ri-tesellano a griglia senza buchi); digita le dimensioni in
-  `%` o `px` con la dimensione reale in pixel mostrata in tempo reale mentre
-  digiti.
+- **Editor visuale** — interazioni mouse stile FancyZones: una linea segue il
+  puntatore, il click sinistro taglia alla posizione cliccata, il click
+  destro commuta l'asse di split, si trascinano i divisori per ridimensionare
+  le zone; più le scorciatoie da tastiera (split `s`/`Shift+S`, merge `m`,
+  delete `d` o il pulsante **×** sulla zona — le zone rimanenti si ri-tesellano
+  a griglia senza buchi); digita le dimensioni in `%` o `px` con la
+  dimensione reale in pixel mostrata in tempo reale mentre digiti.
 - **Widget nella barra** — un'icona `layout` nella barra di Noctalia apre il
   pannello di controllo (layout del workspace, preset di default, modalità
   workspace, editor).
@@ -79,8 +81,10 @@ Verifica che tutto funzioni: `fzctl ping` deve rispondere `pong` in meno di
 - **Editor delle zone** — premi `Mod+Shift+E` per creare un layout
   personalizzato: dividi (`s` / `Shift+S`), unisci (`m`), elimina (`d` o il
   pulsante **×** sulla zona, con ri-tesellazione automatica), trascina i
-  divisori, digita le dimensioni in `%` o `px`, poi salva o annulla. La
-  toolbar occupa due righe così tutti i controlli sono visibili.
+  divisori, digita le dimensioni in `%` o `px`, poi salva o annulla. Il mouse
+  funziona come FancyZones: click per dividere alla posizione del puntatore,
+  click destro per commutare l'asse di split, drag dei divisori per
+  ridimensionare. La toolbar è una singola riga compatta.
 - **Hotkey** — `Mod+Shift+1`…`4` aggancia alle zone 1–4, `Mod+Shift+B`
   aggancia al bounding box, `Mod+Page_Up`/`Down` passano tra le zone,
   `Mod+Shift+[`/`]` cambiano layout. Tutte le chord sono configurabili.

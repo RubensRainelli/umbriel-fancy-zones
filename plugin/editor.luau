@@ -61,37 +61,39 @@
 --    translateX/translateY (plugin_api 52) che compensano la posizione di
 --    flow (somma delle altezze precedenti nella colonna).
 --
--- INTERAZIONE STILE FANCYZONES — cosa è fattibile con le [[layer]] Noctalia
--- 5.8.0 (doc declarative-ui) e cosa no:
+-- INTERAZIONE STILE FANCYZONES — implementata con le API reali di Noctalia
+-- 5.8.0 (doc declarative-ui). La superficie mouse è un ui.pixelStream
+-- (plugin_api 40): è l'unico controllo con coordinate del puntatore
+-- (onPointerMove/Down/Up/RightClick con x,y in 0..1). Il "companion
+-- process" richiesto dal protocollo è il daemon Rust (daemon/companion.rs):
+-- serve frame RGBA trasparenti, quindi il controllo è invisibile ma attivo;
+-- la linea del mouse è un nodo ui.column translate-abile disegnato sopra.
 --   FATTIBILE (implementato):
---     * Split H/V con pulsanti dedicati + tasti s/S (il "tasto decide la
---       direzione" di FancyZones è coperto da Split H / Split V).
---     * Ridimensionamento divisore via ui.slider (drag mouse) + pulsanti −/+
---       (equivalente del "Shift+drag" di FancyZones, che le layer non hanno).
+--     * Linea che segue il puntatore: onPointerMove → mousePos → nodo linea
+--       (verticale di default). Click sinistro: split ALLA POSIZIONE del
+--       click (splitAtPoint: il ratio nasce da dove clicchi, FancyZones).
+--     * Click destro: onRightClick commuta la linea su orizzontale (split
+--       alto/basso); il click sinistro taglia secondo l'asse attivo.
+--     * Drag del divisore (CTRL+drag o drag semplice): onPointerDown/Move/Up
+--       tracciano il drag; se il puntatore si move > 8 px dal down, il
+--       divisore segue il mouse (moveDivider), altrimenti il gesto è un
+--       click e taglia. I modificatori non servono per distinguerlo: la
+--       soglia di movimento fa la differenza (CTRL+drag funziona).
+--     * Split H/V con pulsanti dedicati + tasti s/S (key sink).
 --     * Dimensione minima zona 200x200 px: clampRatioForMinSize impedisce
 --       split/divisori che creerebbero metà < 200 px.
---     * Hover: il puntatore "ingrossa" la zona (border 1→2, fill più intenso)
---       via onHover — l'equivalente del "mouse che ingrossa la linea".
 --     * Preview sempre visibile: dopo uno split il divisore è il confine fra
 --       le due metà (border), con dimensioni live in px/% dentro ogni zona.
---   NON FATTIBILE (limiti delle layer, motivati):
---     * Click sinistro alla posizione del click per aggiungere un divisore:
---       onClick delle layer NON fornisce coordinate (solo il nodo cliccato).
---     * Click destro sul corpo di una zona: onRightClick esiste SOLO su
---       ui.button (doc: https://docs.noctalia.dev/noctalia/v5.8.0/plugins/
---       development/declarative-ui/), non su ui.column/row/box (dove stanno
---       le zone). Alternativa implementata: ogni zona ha un piccolo pulsante
---       "×" (ui.button, quindi onClick/onRightClick funzionano) che la
---       elimina con reflow. Il merge resta via pulsante "Merge" / tasto m.
---     * Alt per cambiare modalità H/V e Shift+drag: i modificatori non sono
---       tasti stampabili, quindi non arrivano al key sink (le layer non hanno
---       onKey; solo i panel con capture_keys).
---     * Preview linea che segue il mouse / drag del divisore sotto il
---       puntatore: le layer non hanno pointer-move con coordinate. Gli unici
---       nodi con coordinate sono ui.graph (controllo a grafico, non canvas
---       puntatore) e ui.pixelStream (canvas completo, ma richiede un processo
---       companion che parli il pixel-stream socket protocol: il runtime Luau
---       non espone API socket e un helper nativo è fuori scope).
+--   LIMITI RESIDUI (motivati, non aggirabili dalle layer):
+--     * Hover sulle zone: il pixelStream sopra le zone intercetta il
+--       puntatore, quindi onHover delle zone non scatta più (la linea del
+--       mouse sostituisce l'feedback hover).
+--     * Tastiera: le layer non hanno onKey globale; i tasti stampabili
+--       arrivano solo al key sink (ui.input focusato). I modificatori non
+--       sono tasti stampabili: CTRL non è rilevabile via tastiera, ma il
+--       drag del divisore non lo richiede (vedi sopra).
+--     * Il pulsante "×" dentro ogni zona resta esposto ma il pixelStream lo
+--       copre: delete via pulsante toolbar o tasto d.
 
 local Transport = require("./transport.luau")
 
@@ -107,12 +109,11 @@ local layoutId = nil
 local layoutName = noctalia.tr("editor.layout_custom")
 local inputKey = 0
 local zoneCounter = 0
--- TOOLBAR_H: altezza della toolbar in flow. Due righe da 48 px (totale 96):
--- una sola riga orizzontale overflowava e tagliava i controlli a destra
--- (campi W/H quasi invisibili). Ora riga 1 = struttura (titolo, split,
--- divisore, unità, info focus), riga 2 = dimensioni + azioni + key sink.
--- Tutti i controlli sono visibili a qualsiasi larghezza dello schermo.
-local TOOLBAR_H = 96
+-- TOOLBAR_H: altezza della toolbar in flow. UNA riga da 48 px (richiesta
+-- utente: nessun offset verticale, massimo spazio alle zone). I controlli
+-- stanno in una riga grazie a controlSize "sm", gap/padding ridotti,
+-- slider 90 px, campi 72 px e label verbose sostituite da tooltip.
+local TOOLBAR_H = 48
 -- Dimensione minima di una zona (px logici): FancyZones non permette zone
 -- più piccole di 200x200. Applicata in splitFocused/moveDivider.
 local MIN_ZONE_PX = 200
@@ -149,6 +150,22 @@ local unitMode = "pct"
 -- Zona sotto il puntatore (onHover): border più spesso, stile FancyZones
 -- ("il mouse ingrossa la linea di divisione"). nil = nessuna hover.
 local hoveredZoneId = nil
+-- Mouse (superficie pixelStream, vedi daemon/companion.rs):
+--   mousePos: posizione del puntatore in frazioni 0..1 sul frame (= area
+--             zone); nil = nessuna posizione nota (nessuna linea disegnata).
+--   splitAxis: asse della linea del mouse: "h" = linea verticale (il click
+--             split in due metà sinistra/destra), "v" = linea orizzontale
+--             (split alto/basso). Il click destro commuta.
+--   companionSocket: path del socket companion del daemon (payload
+--             editor.open); nil = pixelStream assente (fallback: solo click
+--             sulle zone, niente split alla posizione).
+--   dragState: drag del divisore in corso {startX, startY, lastX, lastY,
+--             moved}. Un drag (anche con CTRL premuto) sposta il divisore;
+--             un click senza movimento taglia alla posizione cliccata.
+local mousePos = nil
+local splitAxis = "h"
+local companionSocket = nil
+local dragState = nil
 -- Usable area dell'output di riferimento ({x,y,w,h} in px logici), ricevuta
 -- dal daemon nell'evento editor.open. Serve per la conversione px↔frazione.
 local usableArea = nil
@@ -590,6 +607,120 @@ local function cancel()
 end
 
 -- ---------------------------------------------------------------------------
+-- Mouse (superficie pixelStream): callback a oggetti funzione STABILI.
+-- ---------------------------------------------------------------------------
+--
+-- Le callback dei nodi pixelStream sono closures create UNA SOLA VOLTA a
+-- livello di modulo e passate come oggetto funzione: se a ogni render si
+-- creassero closure nuove, Noctalia considererebbe "callbacks changed" e
+-- cancellerebbe il drag in corso (onPointerCancel, doc declarative-ui
+-- §Pixel streams). Catturano gli stati del modulo come upvalue.
+
+local function findZoneAt(fx, fy)
+	for i, z in ipairs(zones) do
+		if fx >= z.x and fx < z.x + z.w and fy >= z.y and fy < z.y + z.h then
+			return i
+		end
+	end
+	return nil
+end
+
+--- Split alla posizione del click (stile FancyZones): la zona sotto il
+--- puntatore viene splittata con il divisore esattamente nel punto
+--- cliccato (il ratio nasce dalla posizione, non dal valore 0.5).
+local function splitAtPoint(fx, fy)
+	local idx = findZoneAt(fx, fy)
+	if idx and idx ~= focusedIndex then
+		focusZone(idx)
+	end
+	local z = zones[focusedIndex]
+	if not z then
+		return
+	end
+	local ratio
+	if splitAxis == "h" then
+		ratio = clampRatioForMinSize(fracToPxW(z.w), (fx - z.x) / z.w)
+	else
+		ratio = clampRatioForMinSize(fracToPxH(z.h), (fy - z.y) / z.h)
+	end
+	if not ratio then
+		noctalia.notify("Umbriel FancyZones", noctalia.tr("editor.zone_too_small", { min = tostring(MIN_ZONE_PX) }))
+		return
+	end
+	splitRatio = ratio
+	splitFocused(splitAxis)
+end
+
+local _fzPointerMove = function(x, y)
+	local fx = tonumber(x)
+	local fy = tonumber(y)
+	if not fx or not fy then
+		return
+	end
+	mousePos = { x = fx, y = fy }
+	if dragState then
+		-- Drag (CTRL+drag o drag semplice): sposta il divisore sotto il
+		-- puntatore, riadattando le dimensioni delle due metà.
+		local dx = fx - dragState.lastX
+		local dy = fy - dragState.lastY
+		local threshX = 8 / usableW()
+		local threshY = 8 / usableH()
+		if math.abs(fx - dragState.startX) > threshX or math.abs(fy - dragState.startY) > threshY then
+			dragState.moved = true
+		end
+		if splitPair then
+			if splitPair.axis == "h" then
+				if splitPair.boxW > 0 then
+					moveDivider(dx / splitPair.boxW)
+				end
+			else
+				if splitPair.boxH > 0 then
+					moveDivider(dy / splitPair.boxH)
+				end
+			end
+		end
+		dragState.lastX = fx
+		dragState.lastY = fy
+	end
+	render()
+end
+
+local _fzPointerDown = function(x, y)
+	local fx = tonumber(x)
+	local fy = tonumber(y)
+	if not fx or not fy then
+		return
+	end
+	dragState = { startX = fx, startY = fy, lastX = fx, lastY = fy, moved = false }
+end
+
+local _fzPointerUp = function(x, y)
+	local fx = tonumber(x)
+	local fy = tonumber(y)
+	local wasDrag = dragState and dragState.moved
+	dragState = nil
+	if wasDrag then
+		render()
+		return
+	end
+	-- Click semplice (senza drag): split alla posizione del puntatore.
+	if fx and fy then
+		splitAtPoint(fx, fy)
+	end
+end
+
+local _fzPointerCancel = function()
+	dragState = nil
+end
+
+local _fzPointerRightClick = function(_x, _y)
+	-- Click destro: commuta l'orientamento della linea (verticale ↔
+	-- orizzontale); il click sinistro taglia secondo l'asse attivo.
+	splitAxis = (splitAxis == "h") and "v" or "h"
+	render()
+end
+
+-- ---------------------------------------------------------------------------
 -- Key sink (tastiera): l'input viene ricreato a ogni tasto (key nuova) così
 -- non accumula testo e ri-cattura il focus.
 -- ---------------------------------------------------------------------------
@@ -635,17 +766,19 @@ render = function()
 
 	-- Toolbar (primo figlio in flow: occupa i primi TOOLBAR_H px).
 	local focused = zones[focusedIndex]
-	local focusedLabel = focused and (tostring(focused.name or focused.id) .. " (" .. tostring(focusedIndex) .. "/" .. tostring(#zones) .. ")") or "—"
-	-- Dimensione della zona focus nell'unità attiva, per il display in px.
-	local focusedPx = focused and (zoneDimInUnit(focused, "w") .. "×" .. zoneDimInUnit(focused, "h") .. (unitMode == "px" and STR.px_suffix or "%")) or "—"
+	local primary = noctalia.getColor("primary") or "#4f9dde"
 
-	-- Toolbar: DUE righe (una sola riga overflowava e tagliava i controlli a
-	-- destra). Riga 1 = struttura: titolo, split, divisore, unità, info focus.
-	local toolbarRow1 = ui.row({
-		height = 48,
+	-- Toolbar: UNA riga (richiesta utente: nessun offset verticale, tutto
+	-- visibile). Per far stare tutti i controlli in una riga: controlSize
+	-- "sm", gap/padding ridotti, slider e campi più stretti, label verbose
+	-- sostituite da tooltip (titolo focus rimosso: la zona focus è già
+	-- evidenziata e mostra le proprie dimensioni). La row si estende su tutta
+	-- la larghezza disponibile (il column la stira sull'asse trasversale).
+	local toolbar = ui.row({
+		height = TOOLBAR_H,
 		align = "center",
-		gap = 6,
-		padding = 8,
+		gap = 4,
+		padding = 4,
 		fill = "surface_container/0.95",
 	}, {
 		ui.label({ text = STR.title, fontWeight = "bold", color = "primary" }),
@@ -660,7 +793,7 @@ render = function()
 			value = splitRatio,
 			enabled = splitPair ~= nil,
 			controlSize = "sm",
-			width = 120,
+			width = 90,
 			onChange = function(v) moveDivider((tonumber(v) or 0.5) - splitRatio) end,
 		}),
 		-- Toggle unità di misura per le dimensioni della zona focus.
@@ -691,44 +824,32 @@ render = function()
 				render()
 			end,
 		}),
-		ui.label({ text = STR.focus_px .. focusedLabel .. " · " .. focusedPx, color = "on_surface_variant" }),
-	})
-	-- Riga 2: campi dimensione + azioni + key sink.
-	local toolbarRow2 = ui.row({
-		height = 48,
-		align = "center",
-		gap = 6,
-		padding = 8,
-		fill = "surface_container/0.9",
-	}, {
-		-- Campi dimensione (Larghezza × Altezza) della zona focus, nell'unità
-		-- attiva. value = testo iniziale: i campi vengono ricreati (key legata
-		-- a inputKey+unità) così mostrano i valori aggiornati della zona.
-		-- BUGFIX toolbar destra: etichetta "×" esplicita fra i due campi +
-		-- controlSize="sm" così niente viene tagliato e si legge subito che
-		-- sono Larghezza × Altezza.
-		ui.label({ text = "W", color = "on_surface_variant", fontSize = 12 }),
+		-- Campi dimensione (Larghezza × Altezza) della zona focus: i
+		-- placeholder fungono da etichetta (niente label verbose, per
+		-- risparmiare larghezza). value = testo iniziale: i campi vengono
+		-- ricreati (key legata a inputKey+unità) con i valori aggiornati.
 		ui.input({
 			key = "dimw-" .. inputKey .. "-" .. unitMode,
 			value = focused and zoneDimInUnit(focused, "w") or "",
 			placeholder = STR.width_ph,
-			width = 84,
+			width = 72,
 			controlSize = "sm",
 			submitOnEnter = true,
+			tooltip = STR.width_ph,
 			onChange = function(text) dimWText = text end,
 			onSubmit = function(text)
 				dimWText = text
 				applyStoredDims()
 			end,
 		}),
-		ui.label({ text = "×", color = "on_surface_variant", fontSize = 12 }),
 		ui.input({
 			key = "dimh-" .. inputKey .. "-" .. unitMode,
 			value = focused and zoneDimInUnit(focused, "h") or "",
 			placeholder = STR.height_ph,
-			width = 84,
+			width = 72,
 			controlSize = "sm",
 			submitOnEnter = true,
+			tooltip = STR.height_ph,
 			onChange = function(text) dimHText = text end,
 			onSubmit = function(text)
 				dimHText = text
@@ -745,12 +866,11 @@ render = function()
 			key = "keysink-" .. inputKey,
 			focus = true,
 			frameVisible = false,
-			width = 40,
-			placeholder = "s/S/d/m",
+			width = 24,
+			placeholder = "",
 			onChange = function(text) onKeyChar(text) end,
 		}),
 	})
-	local toolbar = ui.column({ height = TOOLBAR_H, gap = 0 }, { toolbarRow1, toolbarRow2 })
 
 	-- Zone: ogni zona è un ui.column con size esplicita e translate che
 	-- compensa la posizione di flow dentro l'area sotto la toolbar.
@@ -764,7 +884,6 @@ render = function()
 		if zw > 0 and zh > 0 then
 			local isFocused = (i == focusedIndex)
 			local isHovered = (hoveredZoneId == tostring(z.id or i))
-			local primary = noctalia.getColor("primary") or "#4f9dde"
 			-- fill: zona focus più intensa (alpha 0.45), hover 0.30, altre 0.18
 			local alpha = isFocused and 0.45 or (isHovered and 0.30 or 0.18)
 			local a = math.clamp(math.floor(alpha * 255 + 0.5), 0, 255)
@@ -824,6 +943,57 @@ render = function()
 			table.insert(zoneChildren, box)
 		end
 		flowY = flowY + zh
+	end
+
+	-- Overlay mouse (stile FancyZones): una linea segue il puntatore e il
+	-- click taglia alla posizione cliccata. La superficie input è un
+	-- ui.pixelStream (unico controllo Noctalia 5.8.0 con coordinate del
+	-- puntatore: onPointerMove/Down/Up/RightClick, doc declarative-ui):
+	-- il daemon fa da companion (frame trasparenti, vedi daemon/companion.rs)
+	-- quindi il controllo è invisibile ma attivo. Le callback sono closure
+	-- STABILI (create una volta sola): se cambiassero a ogni render,
+	-- Noctalia cancellerebbe il drag in corso (onPointerCancel).
+	if mousePos then
+		local lx = mousePos.x * ow
+		local ly = mousePos.y * areaH
+		if splitAxis == "h" then
+			-- Linea verticale: il click splitterà in due metà sinistra/destra.
+			table.insert(zoneChildren, ui.column({
+				key = "mouse-line",
+				width = 2,
+				height = areaH,
+				translateX = lx - 1,
+				translateY = -flowY,
+				fill = primary,
+			}))
+			flowY = flowY + areaH
+		else
+			-- Linea orizzontale (after right-click): split alto/basso.
+			table.insert(zoneChildren, ui.column({
+				key = "mouse-line",
+				width = ow,
+				height = 2,
+				translateX = 0,
+				translateY = -flowY + ly - 1,
+				fill = primary,
+			}))
+			flowY = flowY + 2
+		end
+	end
+	if companionSocket then
+		table.insert(zoneChildren, ui.pixelStream({
+			key = "mouse-surface",
+			path = companionSocket,
+			width = ow,
+			height = areaH,
+			translateY = -flowY,
+			onPointerMove = _fzPointerMove,
+			onPointerDown = _fzPointerDown,
+			onPointerUp = _fzPointerUp,
+			onPointerCancel = _fzPointerCancel,
+			onRightClick = _fzPointerRightClick,
+		}))
+		flowY = flowY + areaH
 	end
 
 	local zonesContainer = ui.column({ flexGrow = 1, align = "start" }, zoneChildren)
@@ -916,6 +1086,14 @@ local function openEditor(payload)
 	splitPair = nil
 	splitRatio = 0.5
 	focusedIndex = 1
+	-- Reset stato mouse: la linea riparte pulita a ogni apertura.
+	mousePos = nil
+	splitAxis = "h"
+	dragState = nil
+	-- Socket del companion pixel-stream (daemon ≥ questa versione): il
+	-- payload editor.open lo include; con daemon vecchio è assente → niente
+	-- superficie mouse (fallback: click sulle zone).
+	companionSocket = (type(payload.companionSocket) == "string" and payload.companionSocket ~= "") and payload.companionSocket or nil
 	-- Usable area per la conversione px↔frazione: il daemon la include nel
 	-- payload editor.open (campo usableArea). Se assente (daemon vecchio),
 	-- la richiediamo con `status` e la ripieghiamo sulla dimensione logica

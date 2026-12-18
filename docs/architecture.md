@@ -17,6 +17,7 @@
 | Config (persistenza) | `~/.config/umbriel-fancy-zones/` | `custom-layouts.json`, `applied-layouts.json`, `layout-hotkeys.json`, `app-zone-history.json` (schemi in `schemas/`) |
 | Stato runtime | `~/.local/state/umbriel-fancy-zones/state.json` | finestra→zona, cursori di cycling, ultimo layout per (output, workspace) |
 | Socket daemon | `$XDG_RUNTIME_DIR/umbriel-fz.sock` | override: env `UMBRIEL_FZ_SOCKET`; fallback TCP `127.0.0.1` su porta effimera scritta in `$XDG_RUNTIME_DIR/umbriel-fz/port` (vedi §7) |
+| Socket companion editor | `$XDG_RUNTIME_DIR/umbriel-fz-editor.sock` | override: env `UMBRIEL_FZ_EDITOR_SOCK`; UNIX SEQPACKET, protocollo "Pixel streams" di Noctalia: risponde a ogni REQUEST con un frame RGBA trasparente 640×360 (double buffer memfd via SCM_RIGHTS) — vedi §3.6 |
 | Socket Umbriel | `$UMBRIEL_SOCKET` o `$XDG_RUNTIME_DIR/umbriel-$WAYLAND_DISPLAY.sock` | invariato, gestito dal daemon |
 
 Layout built-in con id riservato (non riutilizzabili da layout custom): `rows-1`, `rows-2`, `rows-3`, `columns-1`, `columns-2`, `columns-3`, `grid-2x2`, `grid-3x3`, `priority-grid`, `focus`.
@@ -35,6 +36,7 @@ flowchart LR
   D["umbriel-fz (daemon Rust)<br/>unico proprietario dello stato zone"]
   C["fzctl (CLI sottile)"]
   K["keybind Umbriel / hot corner"]
+  COMP["companion editor (nel daemon)<br/>daemon/src/daemon/companion.rs"]
 
   K -->|"spawn fzctl snap --zone N"| C
   C <-->|"UNIX socket JSON-line<br/>req/resp con id"| D
@@ -43,6 +45,7 @@ flowchart LR
   P -->|"noctalia.umbriel.action()<br/>(in-process, senza subprocess)"| U
   N -->|"noctalia msg plugin umbriel-fz/zones:<entry> <target> <event> [payload]"| P
   D -->|"noctalia msg plugin ... (fallback per eventi)"| P
+  COMP <-->|"SEQPACKET: frame RGBA trasparente<br/>(ui.pixelStream dell'editor)"| P
 ```
 
 Versione ASCII:
@@ -87,7 +90,7 @@ Versione ASCII:
 ### 3.3 Plugin Noctalia `umbriel-fz/zones` (Luau)
 **Fa:**
 - `overlay`: layer-shell full-screen per-output che disegna le zone (theming via `noctalia.getColor(role)`), in modalità display (`click_through=true`) o editor (`click_through=false`).
-- `editor`: surface interattiva per split (`S`/`Shift+S`), divisori con slider e pulsanti −/+, merge/eliminazione (tasto `d` o pulsante "×" su ogni zona, con reflow a griglia senza buchi), mouse e tastiera.
+- `editor`: surface interattiva con interazioni mouse stile FancyZones via `ui.pixelStream` (linea che segue il puntatore, click sinistro che taglia alla posizione, click destro che commuta l'asse, drag dei divisori con soglia >8 px), più split da tastiera (`S`/`Shift+S`), merge/eliminazione (tasto `d` o pulsante "×" su ogni zona, con reflow a griglia senza buchi). La superficie mouse è resa possibile dal companion del daemon (§3.6).
 - Invia al daemon le richieste con stato (snap da click su zona, salvataggio editor, cambio layout) e riceve gli eventi push (vedi `docs/ipc-protocol.md`).
 - Usa `noctalia.umbriel.action()` **solo** per azioni stateless di garanzia (es. `workspace-set-layout stacking` prima di uno snap su workspace tiled) o come fallback se il daemon non è raggiungibile.
 
@@ -98,6 +101,23 @@ Esecutore di geometrie: focus, move/extent frazionari, region stacking, workspac
 
 ### 3.5 Noctalia shell
 Host del plugin: fornisce le layer-shell, la palette, `noctalia.msg plugin` come canale daemon→plugin, `noctalia.umbriel.action()` come canale plugin→Umbriel.
+
+### 3.6 Companion editor (dentro il daemon)
+**Fa:** il modulo `daemon/src/daemon/companion.rs` è il "companion process"
+che il protocollo `ui.pixelStream` di Noctalia richiede: il daemon resta in
+ascolto su `$XDG_RUNTIME_DIR/umbriel-fz-editor.sock` (override
+`UMBRIEL_FZ_EDITOR_SOCK`) con un listener UNIX **SEQPACKET** e risponde a ogni
+REQUEST con un frame RGBA **trasparente** 640×360 (double buffer memfd
+sigillato, fd passato via SCM_RIGHTS). Così il controllo `ui.pixelStream`
+dell'editor è invisibile ma attivo sopra le zone, ed è l'unico controllo delle
+layer con coordinate del puntatore (`onPointerMove`/`onPointerDown`/
+`onPointerUp`/`onRightClick`, x,y normalizzati 0..1): la linea che segue il
+puntatore, il click che taglia alla posizione e il drag dei divisori sono
+disegnati/gestiti da `editor.luau` con i nodi `ui.*`. Il payload `editor.open`
+include il campo `companionSocket` con il path del socket. Dipendenza:
+`libc 0.2.191` in `Cargo.toml` (memfd_create, SCM_RIGHTS).
+**NON fa:** non tocca lo stato zone né le azioni Umbriel; è solo il fornitore
+di frame per la superficie mouse dell'editor.
 
 ---
 
@@ -120,7 +140,7 @@ Keybind → `spawn fzctl cycle-next` / `cycle-prev`. Il daemon mantiene per ogni
 `fzctl layout next|prev|apply <id>` → il daemon aggiorna il binding (output, workspace)→layout, persiste `applied-layouts.json`, e pusha `layout.changed {layoutId, layoutName, output}` al plugin. Il plugin mostra l'indicatore con `noctalia.osd.show` o `noctalia.notify`, con **debounce 300 ms** (cambi rapidi → mostra solo l'ultimo).
 
 ### (e) Editor zone
-`fzctl editor open [--layout <id>]` → push `editor.open` al plugin → la entry `editor` mostra la surface interattiva (`click_through=false`, `keyboard="on_demand"`). L'utente splitta (`S`/`Shift+S`), sposta divisori (slider e pulsanti −/+), merge/elimina (tasto `d` o pulsante "×" sulla zona; le zone rimanenti si ri-tesellano a griglia senza buchi). Al salvataggio il plugin invia `{"cmd":"editor.save","layout":{...}}`; il daemon valida contro `schemas/custom-layouts.json`, persiste, applica il nuovo layout alla finestra focus e chiude l'editor. `editor.cancel` scarta.
+`fzctl editor open [--layout <id>]` → push `editor.open` al plugin (payload con `companionSocket`) → la entry `editor` mostra la surface interattiva (`click_through=false`, `keyboard="on_demand"`). Il `ui.pixelStream` dell'editor si appoggia al companion del daemon (§3.6): i frame trasparenti via SEQPACKET rendono il controllo invisibile ma attivo, e le callback con coordinate normalizzate 0..1 permettono le interazioni mouse reali — una linea verticale segue il puntatore (`onPointerMove`), il click sinistro taglia alla posizione cliccata (`splitAtPoint`), il click destro commuta la linea su orizzontale, `onPointerDown/Move/Up` tracciano il drag dei divisori (soglia >8 px; minimo zona 200×200 px rispettato con `clampRatioForMinSize`). L'utente può anche splittare da tastiera (`S`/`Shift+S`), merge/eliminare (tasto `d` o pulsante "×" sulla zona; le zone rimanenti si ri-tesellano a griglia senza buchi). Al salvataggio il plugin invia `{"cmd":"editor.save","layout":{...}}`; il daemon valida contro `schemas/custom-layouts.json`, persiste, applica il nuovo layout alla finestra focus e chiude l'editor. `editor.cancel` scarta.
 
 ### (f) Regole per app_id
 Su ogni snapshot `windows`/`focused-window`, il daemon confronta `app_id` con le entry di `app-zone-history.json` marcate `autoApply=true`: applica il layout/zona salvato (snap automatico) e, se previsto, sposta la finestra sul workspace indicato (`window-move-to-workspace <name>`). Esempio: Vivaldi (`vivaldi-stable`) → layout `grid-2x2`, zona `1`, workspace `rec`. Le regole si gestiscono con `fzctl rules set/remove`.
@@ -186,4 +206,4 @@ Motivazioni: le frazioni sono relative alla usable area (gap #1); `top_left` con
 2. `[DA VERIFICARE]` semantica offset su output secondari (gap #12) → test a due output prima del rilascio.
 3. `[DA VERIFICARE]` capacità del runtime Luau di aprire socket UNIX → fallback TCP/mailbox definito in §7.
 4. Le frazioni extent sono soggette ai min/max hints: su app con hint stretti la zona effettiva divergerà da quella disegnata (notifica `clamp-hint`).
-5. Il drag-to-snap FancyZones non è realizzabile via IPC (gap #5): attivazione solo hotkey/hot corner/click sull'overlay.
+5. Il drag-to-snap FancyZones di finestre altrui non è realizzabile via IPC (gap #5): attivazione solo hotkey/hot corner/click sull'overlay. (Diverso: la superficie mouse *dell'editor* è ora possibile via `ui.pixelStream` + companion del daemon, §3.6.)

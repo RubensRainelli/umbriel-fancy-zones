@@ -93,6 +93,10 @@ pub fn handle_editor_open(d: &Daemon, req: &Value) -> Value {
             "windowId": window_id,
             "usableArea": usable_area,
             "outputName": focused_output,
+            // Socket del companion pixel-stream: il plugin editor lo usa
+            // come path di ui.pixelStream (superficie input con coordinate
+            // del puntatore). Vedi daemon/companion.rs.
+            "companionSocket": super::companion::socket_path().to_string_lossy(),
         }),
     );
     wrap(Ok(json!({ "opened": true, "layoutId": layout_id, "windowId": window_id })))

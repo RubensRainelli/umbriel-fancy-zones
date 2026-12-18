@@ -40,6 +40,15 @@ Il daemon apre **una** connessione persistente a `$UMBRIEL_SOCKET` (fallback `$X
 - Azioni: `{"cmd":"action","action":"<nome>", ...campi}` → `{"ok":null}` o `{"err":"..."}`.
 - Reconnect con backoff (100 ms → 5 s); durante la disconnessione le richieste dei client falliscono con `socket-unavailable`.
 
+### 1.3 Socket companion dell'editor (`ui.pixelStream`)
+
+| Aspetto | Valore |
+|---|---|
+| Percorso | `$XDG_RUNTIME_DIR/umbriel-fz-editor.sock` (override: env `UMBRIEL_FZ_EDITOR_SOCK`) |
+| Tipo | UNIX **SEQPACKET**, protocollo "Pixel streams" di Noctalia (doc v5.8.0): messaggi = sequenze di u32 little-endian; `HELLO [1, version]`, `REQUEST [2, 0]`, risposta `BUFFER [1, id, w, h]` + 1 fd memfd sigillato via SCM_RIGHTS, poi `FRAME [2, id]` |
+| Scopo | È il "companion process" richiesto dal controllo `ui.pixelStream` dell'editor (plugin_api 40): il daemon risponde a ogni REQUEST con un frame RGBA **trasparente** 640×360 (double buffer memfd, `daemon/src/daemon/companion.rs`, dipendenza `libc 0.2.191`), così il controllo è invisibile ma attivo sopra le zone |
+| Effetto | Le callback del pixelStream (`onPointerMove`/`onPointerDown`/`onPointerUp`/`onRightClick`) ricevono x,y normalizzati 0..1: linea che segue il puntatore, click che taglia alla posizione, drag dei divisori. Il payload `editor.open` include `companionSocket` con il path di questo socket |
+
 ---
 
 ## 2. Set completo comandi CLI (`fzctl`)
@@ -117,7 +126,7 @@ Formato: `{"event":"<nome>","payload":{...}}` (senza `id`). Canale: la connessio
 | `overlay.show` | `{output, layoutId, layoutName, mode: "display"\|"editor", zones: [{id, name, x, y, w, h}], spacing: {around, between}}` — geometrie in px logici già calcolate dal daemon | Mostra la layer `overlay` con le zone disegnate (theming `noctalia.getColor`) |
 | `overlay.hide` | `{output}` | Nasconde la layer |
 | `layout.changed` | `{output, workspace, layoutId, layoutName}` | Indicatore nome layout via `noctalia.osd.show` o `noctalia.notify`, **debounce 300 ms** (cambi rapidi → solo l'ultimo) |
-| `editor.open` | `{layoutId?, zones?, windowId?}` | Apre la surface editor interattiva |
+| `editor.open` | `{layoutId?, zones?, windowId?, companionSocket?}` | Apre la surface editor interattiva; `companionSocket` è il path del socket companion del pixelStream (vedi §1.3) |
 | `editor.closed` | `{saved: bool}` | Chiude la surface editor |
 | `cycle.state` | `{windowId, layoutId, zoneId, zoneIndex, zoneCount}` | OSD opzionale con zona corrente |
 | `error` | `{code, message}` | `noctalia.notifyError` |

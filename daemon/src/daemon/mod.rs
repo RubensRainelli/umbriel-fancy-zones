@@ -29,6 +29,7 @@
 //! - [`status`]: ping + status.
 
 pub mod conn;
+pub mod companion;
 pub mod cycle;
 pub mod dispatch;
 pub mod editor;
@@ -130,6 +131,11 @@ impl Daemon {
 /// consumer degli snapshot Umbriel; non ritorna mai.
 pub fn run_daemon() -> ! {
     let d = Daemon::new();
+
+    // Companion pixel-stream per l'editor (ui.pixelStream): il plugin lo
+    // usa come superficie input con coordinate del puntatore; i frame sono
+    // trasparenti, quindi invisibile. Vedi daemon/companion.rs.
+    companion::start(companion::socket_path());
 
     // Consumer snapshot: regole auto-apply debounced (≥2 snapshot stabili).
     if let Some(rx) = d.umbriel.take_events() {

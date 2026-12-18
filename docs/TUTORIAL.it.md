@@ -46,6 +46,11 @@ Verifica che tutto funzioni: `fzctl ping` deve rispondere `pong` in meno di
 Clicca l'icona **layout** nella barra di Noctalia per aprire il pannello di
 controllo. Da lì puoi: scegliere il layout del workspace attuale, applicare un
 preset di default, cambiare la modalità workspace e aprire l'editor visuale.
+Nel footer del pannello c'è il bottone **Nuovo layout** (glyph "plus") che
+apre l'editor in modalità nuovo layout; è nascosto quando il layout attivo è
+già personale (`source == "custom"`). Il right-click su un layout
+personalizzato apre un menu contestuale con il nome, **Modifica** e
+**Elimina** disabilitato (il daemon non espone un comando di eliminazione).
 Il pannello scorre (scroll), quindi tutti i controlli — incluso il bottone
 **Editor visuale** — sono sempre raggiungibili anche su schermi bassi.
 
@@ -65,9 +70,10 @@ Premi `Mod+Shift+E` (o clicca **Open visual editor** nel pannello) per creare
 un layout personalizzato:
 
 - **Muovi il mouse** sull'editor: una linea verticale segue il puntatore.
-  Quando il puntatore si avvicina al divisore attivo (entro 16 px) il
-  divisore viene disegnato più spesso (4 px) e **lampeggia**, per indicare
-  che tenendo premuto il mouse si sposta. (Limite noto: non esiste un
+  Quando il puntatore si avvicina a un divisore (entro 16 px) il divisore
+  sotto il puntatore viene disegnato più spesso (4 px) e **lampeggia**, per
+  indicare che tenendo premuto il mouse si sposta: hover→drag sposta QUEL
+  divisore, qualunque sia la sua origine. (Limite noto: non esiste un
   handler pointer-leave, quindi se il puntatore esce senza muoversi
   l'evidenziazione resta finché non ci si riavvicina.)
 - **Comandi mouse**: un **click sinistro** normale seleziona la zona sotto
@@ -80,9 +86,13 @@ un layout personalizzato:
 - **Trascina i divisori** col mouse per ridimensionare le zone: un movimento
   oltre 8 px conta come drag, altrimenti il gesto è un click. Non serve
   nessun modificatore, quindi funziona anche CTRL+drag.
+  I drag usano un posizionamento **assoluto**: la posizione del divisore è
+  funzione pura della posizione del puntatore (l'offset di presa è catturato
+  al press), quindi non c'è drift da clamp o eventi puntatore persi.
 - Le scorciatoie da tastiera funzionano ancora: **dividi** una zona in
   orizzontale (`s`) o verticale (`Shift+S`), **unisci** due zone (`m`),
-  **elimina** una: premi `d` oppure clicca il pulsante **×** sulla zona. Dopo
+  **elimina** una: premi `d` oppure clicca il pulsante **×** sulla zona. `d`
+  prende la zona sotto il puntatore del mouse (fallback: la zona focus). Dopo
   una cancellazione le zone rimanenti si ri-tesellano automaticamente a
   griglia, senza lasciare spazi vuoti.
 - Le zone non sono mai più piccole di **200×200 px**: split e drag dei
@@ -90,14 +100,18 @@ un layout personalizzato:
 - Digita le dimensioni in **%** o **px** — l'editor mostra le dimensioni reali
   in pixel in tempo reale.
 - **Salva** per conservare il layout, oppure **Annulla** per scartarlo.
+  Dopo **Annulla** c'è un campo di testo per il **nome** del layout: il nome
+  digitato finisce nel payload `editor.save`.
   Anche **Esc** chiude l'editor: la superficie pixelStream dichiara
   `onTextInput`/`onKeyEvent`, quindi diventa focusabile col click sinistro e
   mantiene il focus — la chord `Escape` arriva così all'editor e lo chiude.
   Limite: serve un primo click sulla superficie per darle il focus tastiera.
   La toolbar è una singola riga compatta (**40 px**) su tutta la larghezza,
-  con un tooltip per ogni controllo; il key sink tastiera è un nodo nascosto
-  1×1 posto *fuori* dalla riga (dentro, causava il troncamento a destra dopo
-  "Annulla").
+  con un tooltip per ogni controllo. È renderizzata come **ultimo figlio**,
+  sopra il pixelStream (z-order), così i suoi bottoni restano cliccabili
+  mentre si edita, e `translateY` la tiene agganciata in alto. Il key sink
+  tastiera è un nodo nascosto 1×1 posto *fuori* dalla riga (dentro, causava
+  il troncamento a destra dopo "Annulla").
 
 ![Editor delle zone](images/editor.svg)
 

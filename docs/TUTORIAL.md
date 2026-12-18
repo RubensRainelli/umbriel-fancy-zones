@@ -39,6 +39,11 @@ Verify everything works: `fzctl ping` should answer `pong` in under 100 ms.
 Click the **layout** icon in the Noctalia bar to open the control panel. From
 there you can: pick the layout for the current workspace, apply a default
 preset, change the workspace mode, and open the visual editor.
+The panel footer has a **Nuovo layout** button (plus glyph) that opens the
+editor in new-layout mode; it is hidden when the active layout is already a
+custom one (`source == "custom"`). Right-clicking a custom layout opens a
+context menu with its name, **Modifica** (edit it) and a disabled **Elimina**
+entry (the daemon does not expose a delete command).
 The panel scrolls, so every control — including the **Editor visuale** button —
 is always reachable even on short screens.
 
@@ -58,11 +63,11 @@ Press `Mod+Shift+E` (or click **Open visual editor** in the panel) to design a
 custom layout:
 
 - **Move the mouse** over the editor: a vertical line follows the pointer.
-  When the pointer comes near the active divider (within 16 px) the divider
-  is drawn thicker (4 px) and **blinks**, to show that holding the mouse
-  button moves it. (Known limit: there is no pointer-leave handler, so if
-  the pointer exits without moving, the highlight stays until you come back
-  near.)
+  When the pointer comes near a divider (within 16 px) the divider under the
+  pointer is drawn thicker (4 px) and **blinks**, to show that holding the
+  mouse button moves it — hover→drag moves that divider, whatever its origin.
+  (Known limit: there is no pointer-leave handler, so if the pointer exits
+  without moving, the highlight stays until you come back near.)
 - **Mouse commands**: a normal **left-click** selects the zone under the
   pointer (and the dividers to move with long-press/drag);
   **Shift+left-click** splits at the pointer position;
@@ -73,9 +78,13 @@ custom layout:
 - **Drag the dividers** with the mouse to resize zones: a movement over
   8 px counts as a drag, otherwise the gesture is a click. No modifier is
   needed, so CTRL+drag works too.
+  Drags use **absolute positioning**: the divider position is a pure function
+  of the pointer position (the grab offset is captured on press), so there is
+  no drift from clamping or lost pointer events.
 - Keyboard shortcuts still work: **split** a zone horizontally (`s`) or
   vertically (`Shift+S`), **merge** two zones (`m`), **delete** one: press
-  `d` or click the **×** button on the zone. After a delete the remaining
+  `d` or click the **×** button on the zone. `d` targets the zone under the
+  mouse pointer (fallback: the focused zone). After a delete the remaining
   zones automatically re-tile into a gap-free grid (no empty space is left
   behind).
 - Zones are never smaller than **200×200 px**: splits and divider drags are
@@ -87,7 +96,11 @@ custom layout:
   the `Escape` chord then reaches the editor and cancels it. Limit: the
   first click on the surface is needed to give it keyboard focus. The
   toolbar is a single compact row (**40 px**) spanning the full width, with
-  a tooltip on every control; the keyboard key sink is a hidden 1×1 node
+  a tooltip on every control. After **Cancel** there is a text field for the
+  layout **name**: the typed name is included in the `editor.save` payload.
+  The toolbar is rendered as the **last child**, above the pixelStream
+  (z-order), so its buttons stay clickable while you edit, and `translateY`
+  keeps it pinned to the top. The keyboard key sink is a hidden 1×1 node
   placed *outside* the row (inside it, it caused truncation on the right
   after "Cancel").
 

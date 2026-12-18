@@ -40,6 +40,11 @@
 	"panel.workspace_layouts_title": "Layout del workspace attuale",
 	"panel.no_layouts": "Nessun layout disponibile (layout.list vuoto).",
 	"panel.layout_tooltip": "id: {id} · {zones} zone · {source}",
+	"panel.layout_rightclick_hint": "tasto destro: modifica/elimina",
+	"panel.menu_edit": "Modifica",
+	"panel.menu_delete_unavailable": "Elimina (non supportato dal daemon)",
+	"panel.new_layout": "Nuovo layout",
+	"panel.new_layout_tooltip": "Crea un nuovo layout personale con l'editor visuale",
 	"panel.default_preset_title": "Preset di default",
 	"panel.default_preset_note": "Il daemon non espone un comando per impostare defaultLayoutId: «Applica come default» crea un binding globale (output/workspace = null), che funge da default per tutti i workspace.",
 	"panel.global_binding_tooltip": "Binding globale: vale per tutti i workspace",
@@ -63,5 +68,7 @@
 	"editor.delete_tooltip": "Elimina la zona focus (d); le zone rimanenti si ricompongono riempiendo lo spazio",
 	"editor.save_tooltip": "Salva il layout e lo applica alla finestra focus",
 	"editor.cancel_tooltip": "Chiude l'editor senza salvare",
+	"editor.layout_name_placeholder": "Nome layout",
+	"editor.layout_name_tooltip": "Nome del layout da salvare",
 	"editor.zone_delete_tooltip": "Elimina questa zona (le zone rimanenti si ricompongono riempiendo lo spazio)"
 }

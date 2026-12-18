@@ -31,9 +31,9 @@ supporto fino a 63) su **Umbriel 1.1.0** (Arch/CachyOS).
 | `plugin.toml` | Manifest: 2 entry `[[layer]]` (`overlay`, `editor`, entrambe lazy) + 1 entry `[[service]]` (`bridge`, sempre viva) + 1 entry `[[widget]]` (`zones`) + 1 entry `[[panel]]` (`zones-panel`) + schema `[[setting]]` |
 | `bridge.luau` | Service persistente: riceve gli eventi push del daemon, mostra/nasconde le layer, inoltra i payload via `noctalia.state`, debounce OSD `layout.changed`, polling fallback della mailbox |
 | `overlay.luau` | Layer overlay: disegna le zone (px logici) con `layer.render(ui.*)`, theming live via `noctalia.getColor`, click→snap in modalità editor |
-| `editor.luau` | Layer editor interattivo: interazioni mouse stile FancyZones via `ui.pixelStream` (linea che segue il puntatore, click sinistro = seleziona zona, Shift+click = taglia, Ctrl+click = elimina, drag divisori), split/merge, key sink tastiera (nodo nascosto 1×1 fuori dalla toolbar), salva/cancella il layout |
+| `editor.luau` | Layer editor interattivo: interazioni mouse stile FancyZones via `ui.pixelStream` (linea che segue il puntatore, click sinistro = seleziona zona, Shift+click = taglia, Ctrl+click = elimina, drag divisori con posizionamento assoluto), split/merge, key sink tastiera (nodo nascosto 1×1 fuori dalla toolbar), toolbar come ultimo figlio (z-order sopra il pixelStream) con campo `ui.input` per il nome del layout (incluso in `editor.save`), salva/cancella il layout |
 | `widget.luau` | Widget bar: glyph statica `layout` (Tabler), al click apre il pannello `zones-panel` con `noctalia.togglePanel` |
-| `panel.luau` | Pannello di controllo: layout del workspace attuale, preset di default, modalità workspace (`noctalia.umbriel.action`), editor visuale |
+| `panel.luau` | Pannello di controllo: layout del workspace attuale, preset di default, modalità workspace (`noctalia.umbriel.action`), editor visuale; bottone **Nuovo layout** nel footer (nascosto se il layout attivo è già `custom`) e right-click su layout personalizzato → menu contestuale (Modifica; Elimina disabilitato) |
 | `transport.luau` | Modulo condiviso: trasporto plugin→daemon tramite **mailbox su file** (vedi sotto) |
 | `translations/en.json`, `translations/it.json` | Etichelle/descrizioni delle impostazioni (chiavi di traduzione obbligatorie per lo schema `[[setting]]`) |
 
@@ -136,7 +136,7 @@ Plugin → daemon (richiesta):
   req-<id>.json   {"id":<id>,"cmd":"<cmd>", ...campi del payload fusi in alto}
   Scrittura atomica: req-<id>.json.tmp + renameFile (mai overwrite in-place).
   Esempio: {"id":1,"cmd":"snap","zone":"1"}
-           {"id":2,"cmd":"editor.save","layout":{...}}
+         {"id":2,"cmd":"editor.save","layout":{...},"name":"<nome digitato>"}
 
 Daemon → plugin (risposta):
   resp-<id>.json  {"id":<id>,"ok":{...}}  oppure  {"id":<id>,"err":"...","code":"..."}
@@ -257,25 +257,45 @@ layout. Le etichette sono chiavi di traduzione in `translations/*.json`
   (chord `"Ctrl+Control_L"`, `"Shift+Shift_L"` ecc.) e arrivano solo dopo che
   il pixelStream ha il focus (dal primo click in poi: il primissimo
   Ctrl+click agisce da click normale). `onPointerDown/Move/Up` tracciano il
-  drag dei divisori (soglia >8 px distingue drag da click; nessun
-  modificatore necessario, quindi CTRL+drag è un superset). Quando il
-  puntatore è vicino al divisore attivo (soglia 16 px) questo viene disegnato
-  spesso 4 px e **lampeggia** (opacity 1.0/0.35 alternata ogni ~400 ms via
-  `update()`) per indicare che tenendo premuto si sposta; limite noto: non
-  esiste handler pointer-leave, se il puntatore esce senza muoversi
-  l'evidenziazione resta finché non si riavvicina. Limite minimo zona
-  200×200 px rispettato (`clampRatioForMinSize`).
+  drag dei divisori con **posizionamento assoluto** (`_fzPointerDown`
+  cattura `grabOffset`; `_fzPointerMove` calcola
+  `target = (fx - grabOffset - boxX)/boxW` e chiama `applyDividerRatio`: la
+  posizione è funzione pura della posizione del puntatore, quindi niente
+  drift da clamp o eventi persi; soglia >8 px distingue drag da click,
+  nessun modificatore necessario, quindi CTRL+drag è un superset).
+  `findDividerAt(fx,fy)` scansiona le coppie di zone adiacenti (tolleranza
+  2 px) e ritorna il divisore più vicino entro 16 px: sia
+  `updateDividerHover` sia `_fzPointerDown` lo usano per rendere ATTIVO il
+  divisore sotto il puntatore, così hover→drag modificano QUEL divisore,
+  qualunque sia la sua origine. Il divisore sotto il puntatore viene
+  disegnato spesso 4 px e **lampeggia** (opacity 1.0/0.35 alternata ogni
+  ~400 ms via `update()`) per indicare che tenendo premuto si sposta;
+  limite noto: non esiste handler pointer-leave, se il puntatore esce senza
+  muoversi l'evidenziazione resta finché non si riavvicina. Limite minimo
+  zona 200×200 px rispettato (`clampRatioForMinSize`).
 - **Limiti residui del mouse**: il pixelStream sopra le zone intercetta il
   puntatore, quindi l'`onHover` delle zone non scatta più (la linea del mouse
   sostituisce l'feedback hover) e il pulsante "×" dentro ogni zona resta
   esposto ma coperto dal pixelStream: il delete avviene via pulsante della
-  toolbar, tasto `d` o Ctrl+click. I modificatori sono rilevabili solo via
-  `onKeyEvent` del pixelStream (dal primo click in poi), non dalle layer.
+  toolbar, tasto `d` o Ctrl+click. `deleteFocused()` (tasto `d` + pulsante
+  toolbar) usa `findZoneAt(mousePos.x, mousePos.y)` → elimina la zona SOTTO
+  il puntatore (fallback a `focusedIndex` se il puntatore non è su nessuna
+  zona); il path Ctrl+click usava già `findZoneAt`. I modificatori sono
+  rilevabili solo via `onKeyEvent` del pixelStream (dal primo click in
+  poi), non dalle layer.
 - **Delete col mouse**: `onRightClick` esiste solo su `ui.button` (doc
   declarative-ui), non su `ui.column`/`row`/`box` dove stanno le zone; ogni
   zona ha quindi un piccolo pulsante "×" (`ui.button`) che la elimina con
   reflow (oggi coperto dal pixelStream, vedi sopra). Il click sinistro sul
   corpo della zona focus quella zona (`onClick` del `ui.column`).
+- **Nuovo layout e right-click nel pannello**: il bottone **Nuovo layout**
+  del footer (glyph "plus", variant primary) chiama `editor.open` con
+  payload vuoto = modalità nuovo layout, ed è nascosto quando il layout
+  attivo è già personale (`source == "custom"`). Il right-click su un layout
+  personalizzato apre `panel.openContextMenu` con header (nome), "Modifica"
+  (→ `openEditor(layoutId)`), separatore ed "Elimina" con `enabled=false`
+  (label "Elimina (non supportato dal daemon)"): il delete è DISABILITATO
+  perché il daemon non espone un comando di eliminazione (fuori scope).
 - **Posizionamento assoluto delle zone**: il sistema `ui.*` è flexbox; ogni
   zona è un `ui.column` con size esplicita e `translateX`/`translateY` che
   compensa la posizione di flow (somma delle altezze precedenti).
@@ -286,7 +306,10 @@ layout. Le etichette sono chiavi di traduzione in `translations/*.json`
   (UNA riga compatta da 40 px: gap 4, padding 2, slider 90 px, campi W/H
   72 px, tutti i controlli `controlSize="sm"`, etichette verbose sostituite
   da tooltip; il key sink tastiera è un nodo nascosto 1×1 fuori dalla riga)
-  occupa i primi 40 px in flow su tutta la larghezza, quindi la preview ha un
+  è l'**ultimo figlio** renderizzato (z-order sopra il pixelStream, così i
+  bottoni restano cliccabili mentre si edita) e usa `translateY =
+  -(usableH() - TOOLBAR_H)` per restare agganciata in alto; occupa comunque
+  i primi 40 px in flow su tutta la larghezza, quindi la preview ha un
   offset di 40 px rispetto alla posizione reale a schermo (le geometrie
   definitive sono calcolate dal daemon).
 

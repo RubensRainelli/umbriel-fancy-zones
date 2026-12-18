@@ -40,6 +40,11 @@
 	"panel.workspace_layouts_title": "Current workspace layout",
 	"panel.no_layouts": "No layouts available (layout.list is empty).",
 	"panel.layout_tooltip": "id: {id} · {zones} zones · {source}",
+	"panel.layout_rightclick_hint": "right-click: edit/delete",
+	"panel.menu_edit": "Edit",
+	"panel.menu_delete_unavailable": "Delete (not supported by the daemon)",
+	"panel.new_layout": "New layout",
+	"panel.new_layout_tooltip": "Create a new personal layout with the visual editor",
 	"panel.default_preset_title": "Default preset",
 	"panel.default_preset_note": "The daemon does not expose a command to set defaultLayoutId: “Apply as default” creates a global binding (output/workspace = null), which acts as the default for all workspaces.",
 	"panel.global_binding_tooltip": "Global binding: applies to all workspaces",
@@ -63,5 +68,7 @@
 	"editor.delete_tooltip": "Delete the focused zone (d); remaining zones reflow to fill the space",
 	"editor.save_tooltip": "Save the layout and apply it to the focused window",
 	"editor.cancel_tooltip": "Close the editor without saving",
+	"editor.layout_name_placeholder": "Layout name",
+	"editor.layout_name_tooltip": "Name of the layout to save",
 	"editor.zone_delete_tooltip": "Delete this zone (remaining zones reflow to fill the space)"
 }

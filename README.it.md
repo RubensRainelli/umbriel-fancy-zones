@@ -30,16 +30,22 @@ widget nella barra, un overlay delle zone e un editor interattivo.
   puntatore, il click sinistro normale seleziona la zona sotto il puntatore,
   Shift+click sinistro taglia alla posizione cliccata, Ctrl+click sinistro
   elimina la zona sotto il puntatore, si trascinano i divisori per
-  ridimensionare le zone (il divisore attivo si ispessisce e lampeggia quando
-  il puntatore gli è vicino); più le scorciatoie da tastiera (split
-  `s`/`Shift+S`, merge `m`, delete `d` o il pulsante **×** sulla zona — le
-  zone rimanenti si ri-tesellano a griglia senza buchi); digita le dimensioni
-  in `%` o `px` con la dimensione reale in pixel mostrata in tempo reale
-  mentre digiti. `Esc` chiude l'editor (dopo il primo click che dà alla
+  ridimensionare le zone (il divisore sotto il puntatore si ispessisce e
+  lampeggia quando il puntatore gli è vicino; i drag usano un posizionamento
+  assoluto, senza drift); più le scorciatoie da tastiera (split
+  `s`/`Shift+S`, merge `m`, delete `d` — elimina la zona sotto il puntatore
+  del mouse — o il pulsante **×** sulla zona; le zone rimanenti si
+  ri-tesellano a griglia senza buchi); digita le dimensioni in `%` o `px`
+  con la dimensione reale in pixel mostrata in tempo reale mentre digiti, e
+  dai un nome al layout nel campo della toolbar (finisce nel payload di
+  salvataggio). `Esc` chiude l'editor (dopo il primo click che dà alla
   superficie il focus tastiera).
 - **Widget nella barra** — un'icona `layout` nella barra di Noctalia apre il
   pannello di controllo (layout del workspace, preset di default, modalità
-  workspace, editor).
+  workspace, editor); nel footer del pannello il bottone **Nuovo layout**
+  apre l'editor in modalità nuovo layout (nascosto se il layout attivo è già
+  personale), e il right-click su un layout personalizzato offre Modifica
+  (Elimina è disabilitato: il daemon non espone un comando di eliminazione).
 - **Hotkey configurabili** — tutte le chord sono definite in
   `~/.config/umbriel/config.toml`.
 - **Multilingue** — documentazione e stringhe del plugin in inglese e italiano.
@@ -83,12 +89,16 @@ Verifica che tutto funzioni: `fzctl ping` deve rispondere `pong` in meno di
   ![Overlay delle zone](docs/images/overlay-zones.svg)
 
 - **Editor delle zone** — premi `Mod+Shift+E` per creare un layout
-  personalizzato: dividi (`s` / `Shift+S`), unisci (`m`), elimina (`d` o il
-  pulsante **×** sulla zona, con ri-tesellazione automatica), trascina i
-  divisori, digita le dimensioni in `%` o `px`, poi salva o annulla. Mouse:
-  click normale seleziona la zona sotto il puntatore, Shift+click taglia alla
+  personalizzato: dividi (`s` / `Shift+S`), unisci (`m`), elimina (`d`
+  prende la zona sotto il puntatore del mouse, o il pulsante **×** sulla
+  zona, con ri-tesellazione automatica), trascina i divisori
+  (posizionamento assoluto, senza drift), digita le dimensioni in `%` o `px`,
+  digita il nome del layout nella toolbar, poi salva o annulla. Mouse: click
+  normale seleziona la zona sotto il puntatore, Shift+click taglia alla
   posizione del puntatore, Ctrl+click la elimina, drag dei divisori per
-  ridimensionare. La toolbar è una singola riga compatta (40 px).
+  ridimensionare. La toolbar è una singola riga compatta (40 px),
+  renderizzata sopra il pixelStream così i suoi bottoni restano cliccabili
+  mentre si edita.
 - **Hotkey** — `Mod+Shift+1`…`4` aggancia alle zone 1–4, `Mod+Shift+B`
   aggancia al bounding box, `Mod+Page_Up`/`Down` passano tra le zone,
   `Mod+Shift+[`/`]` cambiano layout. Tutte le chord sono configurabili.

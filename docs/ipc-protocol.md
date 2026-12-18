@@ -126,7 +126,7 @@ Formato: `{"event":"<nome>","payload":{...}}` (senza `id`). Canale: la connessio
 | `overlay.show` | `{output, layoutId, layoutName, mode: "display"\|"editor", zones: [{id, name, x, y, w, h}], spacing: {around, between}}` — geometrie in px logici già calcolate dal daemon | Mostra la layer `overlay` con le zone disegnate (theming `noctalia.getColor`) |
 | `overlay.hide` | `{output}` | Nasconde la layer |
 | `layout.changed` | `{output, workspace, layoutId, layoutName}` | Indicatore nome layout via `noctalia.osd.show` o `noctalia.notify`, **debounce 300 ms** (cambi rapidi → solo l'ultimo) |
-| `editor.open` | `{layoutId?, zones?, windowId?, companionSocket?}` | Apre la surface editor interattiva; `companionSocket` è il path del socket companion del pixelStream (vedi §1.3) |
+| `editor.open` | `{layoutId?, zones?, windowId?, companionSocket?}` | Apre la surface editor interattiva; `companionSocket` è il path del socket companion del pixelStream (vedi §1.3). Payload vuoto = modalità nuovo layout (bottone **Nuovo layout** del pannello) |
 | `editor.closed` | `{saved: bool}` | Chiude la surface editor |
 | `cycle.state` | `{windowId, layoutId, zoneId, zoneIndex, zoneCount}` | OSD opzionale con zona corrente |
 | `error` | `{code, message}` | `noctalia.notifyError` |
@@ -143,7 +143,7 @@ Il plugin si connette allo stesso socket del daemon e invia richieste con `id`:
 | `cycle.next` / `cycle.prev` | `{window?}` | Cycling |
 | `overlay.hide` | `{output?}` | Nasconde overlay (es. dopo snap da click) |
 | `layout.apply` | `{layoutId, output?, workspace?}` | Cambia binding attivo |
-| `editor.save` | `{layout: {...}}` | Valida contro `schemas/custom-layouts.json`, persiste, applica alla finestra focus, chiude editor |
+| `editor.save` | `{layout: {...}, name?}` | Valida contro `schemas/custom-layouts.json`, persiste, applica alla finestra focus, chiude editor. `name` è il nome del layout digitato nel campo della toolbar |
 | `editor.cancel` | `{}` | Scarta sessione editor |
 | `rules.set` / `rules.remove` | vedi CLI | Persistenza regole |
 | `status` | `{}` | Stato corrente |

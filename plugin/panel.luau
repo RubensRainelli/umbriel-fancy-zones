@@ -29,6 +29,12 @@
 --      {action="workspace-set-layout", layout=<mode>} (stacking/scrolling/
 --      dwindle/master).
 --   d. Editor visuale                → daemon `editor.open`.
+--   e. Nuovo layout                  → bottone nel footer, visibile solo se
+--      il layout attivo NON è personale (source ~= "custom"); apre
+--      `editor.open` senza layoutId (modalità creazione).
+--   f. Right-click su layout personale → `panel.openContextMenu` nativo
+--      (Modifica; Elimina disabilitato: il daemon non espone un comando
+--      di eliminazione — vedi dispatch.rs, nessun layout.delete).
 --
 -- Il pannello NON possiede stato: layout e stato attivo vengono riletti dal
 -- daemon a ogni apertura (mailbox, transport.luau); le uniche variabili
@@ -148,14 +154,45 @@ local function setWorkspaceMode(value)
 end
 
 --- Apre l'editor zone (layer interattiva gestita dal bridge).
-local function openEditor()
-	Transport.request("editor.open", {}, function(resp)
+--- layoutId=nil → modalità "nuovo layout" (il daemon, editor.rs, senza
+--- layoutId crea una bozza vuota); layoutId=<id> → modifica di quel layout.
+local function openEditor(layoutId)
+	local payload = {}
+	if layoutId then
+		payload.layoutId = layoutId
+	end
+	Transport.request("editor.open", payload, function(resp)
 		if type(resp) == "table" and resp.err then
 			noctalia.notifyError("Umbriel FancyZones", noctalia.tr("panel.editor_open_error", { error = tostring(resp.err) }))
 		else
 			panel.close()
 		end
 	end)
+end
+
+--- Callback globale del menu contestuale (onRightClick) dei layout
+--- personalizzati: panel.openContextMenu richiede il NOME di una funzione
+--- globale (doc ufficiale v5.8.0, sezione "Context menus").
+function onLayoutMenuAction(actionId, layoutId)
+	if actionId == "edit" then
+		openEditor(layoutId)
+	end
+	-- "delete" è presente nel menu ma enabled=false: il daemon non espone
+	-- alcun comando per eliminare i layout (dispatch.rs: nessun layout.delete;
+	-- il registry legge custom-layouts.json solo all'avvio, nessun watcher).
+end
+
+--- Il layout attivo è un layout personale (source == "custom")?
+local function activeIsCustom()
+	if type(status) ~= "table" or type(layouts) ~= "table" then
+		return false
+	end
+	for _, l in ipairs(layouts) do
+		if l.id == status.activeLayout then
+			return l.source == "custom"
+		end
+	end
+	return false
 end
 
 -- ---------------------------------------------------------------------------
@@ -220,13 +257,32 @@ render = function()
 		table.insert(children, ui.label({ text = noctalia.tr("panel.no_layouts"), color = "on_surface_variant", fontSize = 12 }))
 	else
 		table.insert(children, layoutButtonRows(function(l)
-			return ui.button({
+			local isCustom = l.source == "custom"
+			local props = {
 				text = tostring(l.name or l.id),
 				tooltip = noctalia.tr("panel.layout_tooltip", { id = tostring(l.id), zones = tostring(l.zones or "?"), source = tostring(l.source or "?") }),
 				selected = type(status) == "table" and status.activeLayout == l.id,
 				flexGrow = 1,
 				onClick = function() applyLayout(tostring(l.id), true) end,
-			})
+			}
+			if isCustom then
+				-- Issue 2: right-click su layout personale → menu nativo
+				-- (panel.openContextMenu, doc v5.8.0) con Modifica/Elimina.
+				props.tooltip = props.tooltip .. " · " .. noctalia.tr("panel.layout_rightclick_hint")
+				props.onRightClick = function()
+					panel.openContextMenu({
+						items = {
+							{ kind = "header", label = tostring(l.name or l.id) },
+							{ id = "edit", label = noctalia.tr("panel.menu_edit") },
+							{ kind = "separator" },
+							{ id = "delete", label = noctalia.tr("panel.menu_delete_unavailable"), enabled = false },
+						},
+						onActivate = "onLayoutMenuAction",
+						context = tostring(l.id),
+					})
+				end
+			end
+			return ui.button(props)
 		end))
 	end
 
@@ -266,13 +322,26 @@ render = function()
 		end,
 	}))
 
-	-- (d) Footer: editor visuale, aggiornamento, impostazioni.
+	-- (d) Footer: nuovo layout (solo se il layout attivo NON è personale),
+	-- editor visuale, aggiornamento, impostazioni.
 	table.insert(children, ui.separator({}))
-	table.insert(children, ui.row({ gap = 6 }, {
-		ui.button({ text = noctalia.tr("panel.visual_editor"), glyph = "layout-grid", onClick = function() openEditor() end }),
-		ui.button({ text = noctalia.tr("panel.refresh"), glyph = "refresh", variant = "ghost", tooltip = noctalia.tr("panel.refresh_tooltip"), onClick = function() requestLayouts(); requestStatus() end }),
-		ui.button({ text = noctalia.tr("panel.settings"), glyph = "settings", variant = "ghost", tooltip = noctalia.tr("panel.settings_tooltip"), onClick = function() noctalia.openSettings() end }),
-	}))
+	local footerButtons = {}
+	if not activeIsCustom() then
+		-- Issue 1: "nuovo layout" → editor.open SENZA layoutId = modalità
+		-- creazione (daemon editor.rs: layoutId assente → bozza vuota).
+		-- Nascosto se l'utente è già su un layout personale (source="custom").
+		table.insert(footerButtons, ui.button({
+			text = noctalia.tr("panel.new_layout"),
+			glyph = "plus",
+			variant = "primary",
+			tooltip = noctalia.tr("panel.new_layout_tooltip"),
+			onClick = function() openEditor(nil) end,
+		}))
+	end
+	table.insert(footerButtons, ui.button({ text = noctalia.tr("panel.visual_editor"), glyph = "layout-grid", onClick = function() openEditor() end }))
+	table.insert(footerButtons, ui.button({ text = noctalia.tr("panel.refresh"), glyph = "refresh", variant = "ghost", tooltip = noctalia.tr("panel.refresh_tooltip"), onClick = function() requestLayouts(); requestStatus() end }))
+	table.insert(footerButtons, ui.button({ text = noctalia.tr("panel.settings"), glyph = "settings", variant = "ghost", tooltip = noctalia.tr("panel.settings_tooltip"), onClick = function() noctalia.openSettings() end }))
+	table.insert(children, ui.row({ gap = 6 }, footerButtons))
 
 	panel.render(ui.scroll({ gap = 10, padding = 12 }, children))
 end

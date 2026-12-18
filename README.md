@@ -30,13 +30,20 @@ overlay, and an interactive editor.
   pointer, normal left-click selects the zone under the pointer,
   Shift+left-click splits at the clicked position, Ctrl+left-click deletes
   the zone under the pointer, drag dividers to resize zones (the active
-  divider thickens and blinks when the pointer is near); plus keyboard
-  shortcuts (split `s`/`Shift+S`, merge `m`, delete `d` or the zone's **×**
-  button — remaining zones re-tile into a gap-free grid); type sizes in `%`
-  or `px` with the real pixel size shown live while you type. `Esc` closes
-  the editor (after the first click gives the surface keyboard focus).
+  divider under the pointer thickens and blinks when the pointer is near;
+  drags use absolute positioning, so there is no drift); plus keyboard
+  shortcuts (split `s`/`Shift+S`, merge `m`, delete `d` — it targets the zone
+  under the mouse pointer — or the zone's **×** button; remaining zones
+  re-tile into a gap-free grid); type sizes in `%` or `px` with the real
+  pixel size shown live while you type, and give the layout a name in the
+  toolbar's name field (included in the save payload). `Esc` closes the
+  editor (after the first click gives the surface keyboard focus).
 - **Bar widget** — a `layout` icon in the Noctalia bar opens the control
-  panel (workspace layout, default preset, workspace mode, editor).
+  panel (workspace layout, default preset, workspace mode, editor); a
+  **Nuovo layout** button in the panel footer opens the editor in
+  new-layout mode (hidden when the active layout is already custom), and
+  right-clicking a custom layout offers edit (delete is disabled — the
+  daemon has no delete command).
 - **Configurable hotkeys** — all chords are defined in
   `~/.config/umbriel/config.toml`.
 - **Multilingual** — documentation and plugin strings in English and Italian.
@@ -76,11 +83,14 @@ Verify everything works: `fzctl ping` should answer `pong` in under 100 ms.
   ![Zone overlay](docs/images/overlay-zones.svg)
 
 - **Zone editor** — press `Mod+Shift+E` to design a custom layout: split
-  (`s` / `Shift+S`), merge (`m`), delete (`d` or the zone's **×** button,
-  with automatic re-tile), drag dividers, type sizes in `%` or `px`, then
-  save or cancel. Mouse: normal click selects the zone under the pointer,
-  Shift+click splits at the pointer position, Ctrl+click deletes it, drag
-  dividers to resize. The toolbar is a single compact row (40 px).
+  (`s` / `Shift+S`), merge (`m`), delete (`d` targets the zone under the
+  mouse pointer, or the zone's **×** button, with automatic re-tile), drag
+  dividers (absolute positioning, no drift), type sizes in `%` or `px`, type
+  the layout name in the toolbar, then save or cancel. Mouse: normal click
+  selects the zone under the pointer, Shift+click splits at the pointer
+  position, Ctrl+click deletes it, drag dividers to resize. The toolbar is a
+  single compact row (40 px), rendered above the pixelStream so its buttons
+  stay clickable while editing.
 - **Hotkeys** — `Mod+Shift+1`…`4` snap to zones 1–4, `Mod+Shift+B` snaps to a
   bounding box, `Mod+Page_Up`/`Down` cycle zones, `Mod+Shift+[`/`]` switch
   layouts. All chords are configurable.

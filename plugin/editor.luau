@@ -141,6 +141,8 @@ local STR = {
 	delete_tooltip = noctalia.tr("editor.delete_tooltip"),
 	save_tooltip = noctalia.tr("editor.save_tooltip"),
 	cancel_tooltip = noctalia.tr("editor.cancel_tooltip"),
+	layout_name_ph = noctalia.tr("editor.layout_name_placeholder"),
+	layout_name_tooltip = noctalia.tr("editor.layout_name_tooltip"),
 	zone_delete_tooltip = noctalia.tr("editor.zone_delete_tooltip"),
 	focus_px = noctalia.tr("editor.focus_prefix"),
 	px_suffix = noctalia.tr("editor.px_suffix"),
@@ -227,6 +229,17 @@ local function findZoneIndex(id)
 	return nil
 end
 
+--- Ritorna l'indice (1-based) della zona che contiene il punto (fx, fy),
+--- oppure nil. Usato dal click mouse (selezione/split/delete alla posizione).
+local function findZoneAt(fx, fy)
+	for i, z in ipairs(zones) do
+		if fx >= z.x and fx < z.x + z.w and fy >= z.y and fy < z.y + z.h then
+			return i
+		end
+	end
+	return nil
+end
+
 -- Dimensione logica dell'output su cui questa istanza editor sta disegnando.
 local function outputSize()
 	local name = layer.outputName and layer.outputName() or nil
@@ -286,6 +299,83 @@ end
 --- Frazione della usable area → px logici (asse verticale).
 local function fracToPxH(f)
 	return (tonumber(f) or 0) * usableH()
+end
+
+--- Issue 3: trova il divisore sotto il puntatore. Scansiona le coppie di
+--- zone adiacenti (che condividono un bordo) e ritorna il divisore più
+--- vicino a (fx, fy) entro 16 px logici, come soglia di hover. Il
+--- divisore è descritto come {aId, bId, axis, boxX, boxY, boxW, boxH,
+--- ratio}: la coppia di zone unite dal bordo condiviso, la loro bounding
+--- box e la posizione del bordo (ratio 0..1 dentro la box). Nil se il
+--- puntatore non è vicino ad nessun divisore.
+local function findDividerAt(fx, fy)
+	local threshPx = 16
+	local edgeTolPx = 2
+	local best, bestDist = nil, math.huge
+	for i = 1, #zones do
+		for j = i + 1, #zones do
+			local a, b = zones[i], zones[j]
+			-- Divisore verticale: stesso span verticale, il bordo destro di
+			-- una tocca il bordo sinistro dell'altra.
+			if math.abs(a.y - b.y) * usableH() <= edgeTolPx
+				and math.abs(a.h - b.h) * usableH() <= edgeTolPx then
+				local edge
+				if math.abs((a.x + a.w) - b.x) * usableW() <= edgeTolPx then
+					edge = a.x + a.w
+				elseif math.abs((b.x + b.w) - a.x) * usableW() <= edgeTolPx then
+					edge = b.x + b.w
+				end
+				if edge then
+					local minY = math.min(a.y, b.y)
+					local maxY = math.max(a.y + a.h, b.y + b.h)
+					if fy >= minY - threshPx / usableH() and fy <= maxY + threshPx / usableH() then
+						local d = math.abs(fx - edge) * usableW()
+						if d <= threshPx and d < bestDist then
+							local boxX = math.min(a.x, b.x)
+							local boxW = math.max(a.x + a.w, b.x + b.w) - boxX
+							if boxW > 0 then
+								bestDist = d
+								best = { aId = a.id, bId = b.id, axis = "h",
+									boxX = boxX, boxY = minY,
+									boxW = boxW, boxH = maxY - minY,
+									ratio = (edge - boxX) / boxW }
+							end
+						end
+					end
+				end
+			end
+			-- Divisore orizzontale: stesso span orizzontale, il bordo basso
+			-- di una tocca il bordo alto dell'altra.
+			if math.abs(a.x - b.x) * usableW() <= edgeTolPx
+				and math.abs(a.w - b.w) * usableW() <= edgeTolPx then
+				local edge
+				if math.abs((a.y + a.h) - b.y) * usableH() <= edgeTolPx then
+					edge = a.y + a.h
+				elseif math.abs((b.y + b.h) - a.y) * usableH() <= edgeTolPx then
+					edge = b.y + b.h
+				end
+				if edge then
+					local minX = math.min(a.x, b.x)
+					local maxX = math.max(a.x + a.w, b.x + b.w)
+					if fx >= minX - threshPx / usableW() and fx <= maxX + threshPx / usableW() then
+						local d = math.abs(fy - edge) * usableH()
+						if d <= threshPx and d < bestDist then
+							local boxY = math.min(a.y, b.y)
+							local boxH = math.max(a.y + a.h, b.y + b.h) - boxY
+							if boxH > 0 then
+								bestDist = d
+								best = { aId = a.id, bId = b.id, axis = "v",
+									boxX = minX, boxY = boxY,
+									boxW = maxX - minX, boxH = boxH,
+									ratio = (edge - boxY) / boxH }
+							end
+						end
+					end
+				end
+			end
+		end
+	end
+	return best
 end
 
 --- Dimensione di una zona nell'unità attiva: px (arrotondati) oppure %
@@ -418,37 +508,51 @@ local function splitFocused(axis)
 	render()
 end
 
-local function moveDivider(delta)
-	if not splitPair then
+--- Applica un ratio a un divisore (descriptor di findDividerAt o splitPair):
+--- aggiorna la geometria delle due zone della coppia. Issue 1: il clamp
+--- (margine 0.05..0.95 + MIN_ZONE_PX per metà) vive qui; se il divisore è
+--- quello attivo (splitPair) anche splitRatio viene aggiornato, così hover,
+--- pulsanti toolbar e drag restano coerenti.
+local function applyDividerRatio(div, ratio)
+	if not div then
 		return
 	end
-	-- Clamp del divisore: oltre al margine 0.05..0.95, nessuna metà deve
-	-- scendere sotto MIN_ZONE_PX (FancyZones min 200x200).
-	local boxPx = splitPair.axis == "h" and fracToPxW(splitPair.boxW) or fracToPxH(splitPair.boxH)
+	local boxPx = div.axis == "h" and fracToPxW(div.boxW) or fracToPxH(div.boxH)
 	local lo, hi = 0.05, 0.95
 	if (boxPx or 0) >= 2 * MIN_ZONE_PX then
 		local minRatio = MIN_ZONE_PX / boxPx
 		lo = math.max(lo, minRatio)
 		hi = math.min(hi, 1 - minRatio)
 	end
-	splitRatio = math.clamp(splitRatio + delta, lo, hi)
-	local ai = findZoneIndex(splitPair.aId)
-	local bi = findZoneIndex(splitPair.bId)
+	local r = math.clamp(ratio or 0.5, lo, hi)
+	div.ratio = r
+	if div == splitPair then
+		splitRatio = r
+	end
+	local ai = findZoneIndex(div.aId)
+	local bi = findZoneIndex(div.bId)
 	if not ai or not bi then
 		return
 	end
 	local a, b = zones[ai], zones[bi]
-	if splitPair.axis == "h" then
-		a.w = splitPair.boxW * splitRatio
-		b.w = splitPair.boxW * (1 - splitRatio)
-		b.x = splitPair.boxX + a.w
+	if div.axis == "h" then
+		a.w = div.boxW * r
+		b.w = div.boxW * (1 - r)
+		b.x = div.boxX + a.w
 	else
-		a.h = splitPair.boxH * splitRatio
-		b.h = splitPair.boxH * (1 - splitRatio)
-		b.y = splitPair.boxY + a.h
+		a.h = div.boxH * r
+		b.h = div.boxH * (1 - r)
+		b.y = div.boxY + a.h
 	end
 	inputKey = inputKey + 1
 	render()
+end
+
+local function moveDivider(delta)
+	if not splitPair then
+		return
+	end
+	applyDividerRatio(splitPair, splitRatio + delta)
 end
 
 local function mergeFocused()
@@ -539,7 +643,18 @@ local function deleteZoneAt(i)
 end
 
 local function deleteFocused()
-	deleteZoneAt(focusedIndex)
+	-- Issue 2: la delete targeting la zona SOTTO IL PUNTATORE (ultima
+	-- posizione mouse nota sul pixelStream), non l'ultima zona creata/focusata.
+	-- Fallback alla zona focusata se il puntatore non è su nessuna zona
+	-- (es. mouse mai passato sulla superficie o fuori dalle zone).
+	local idx = focusedIndex
+	if mousePos then
+		local under = findZoneAt(mousePos.x, mousePos.y)
+		if under then
+			idx = under
+		end
+	end
+	deleteZoneAt(idx)
 end
 
 --- Applica alle dimensioni della zona focus i testi digitati nei campi
@@ -635,15 +750,6 @@ end
 -- cancellerebbe il drag in corso (onPointerCancel, doc declarative-ui
 -- §Pixel streams). Catturano gli stati del modulo come upvalue.
 
-local function findZoneAt(fx, fy)
-	for i, z in ipairs(zones) do
-		if fx >= z.x and fx < z.x + z.w and fy >= z.y and fy < z.y + z.h then
-			return i
-		end
-	end
-	return nil
-end
-
 --- Split alla posizione del click (stile FancyZones): la zona sotto il
 --- puntatore viene splittata con il divisore esattamente nel punto
 --- cliccato (il ratio nasce dalla posizione, non dal valore 0.5).
@@ -670,21 +776,20 @@ local function splitAtPoint(fx, fy)
 	splitFocused(splitAxis)
 end
 
---- Issue 4: il puntatore è vicino al divisore attivo (splitPair)? Se sì,
---- dividerHovered = true e render() lo disegna spesso + lampeggiante.
---- Soglia 16 px logici per non risultare sensibile al movimento.
 local function updateDividerHover(fx, fy)
-	if not splitPair then
-		dividerHovered = false
-		return
-	end
-	local threshPx = 16
-	if splitPair.axis == "h" then
-		local divX = splitPair.boxX + splitPair.boxW * splitRatio
-		dividerHovered = math.abs(fx - divX) * usableW() <= threshPx
+	-- Issue 3 + 4: il divisore sotto il puntatore (entro 16 px logici)
+	-- DIVENTA quello attivo (splitPair): drag, evidenziazione lampeggiante
+	-- e pulsanti toolbar seguono il mouse, non l'ultima split. findDividerAt
+	-- trova il divisore tra due zone adiacenti più vicino al puntatore.
+	local div = findDividerAt(fx, fy)
+	if div then
+		if not (splitPair and splitPair.aId == div.aId and splitPair.bId == div.bId) then
+			splitPair = div
+			splitRatio = div.ratio
+		end
+		dividerHovered = true
 	else
-		local divY = splitPair.boxY + splitPair.boxH * splitRatio
-		dividerHovered = math.abs(fy - divY) * usableH() <= threshPx
+		dividerHovered = false
 	end
 end
 
@@ -696,31 +801,37 @@ local _fzPointerMove = function(x, y)
 	end
 	mousePos = { x = fx, y = fy }
 	if dragState then
-		-- Drag (CTRL+drag o drag semplice): sposta il divisore sotto il
-		-- puntatore, riadattando le dimensioni delle due metà.
-		local dx = fx - dragState.lastX
-		local dy = fy - dragState.lastY
 		local threshX = 8 / usableW()
 		local threshY = 8 / usableH()
 		if math.abs(fx - dragState.startX) > threshX or math.abs(fy - dragState.startY) > threshY then
 			dragState.moved = true
 		end
-		if splitPair then
+		-- Issue 1: posizionamento ASSOLUTO, non delta incrementali. La
+		-- posizione del divisore è (puntatore - offset di presa) mappata
+		-- sulla box dello split: il divisore segue il puntatore esattamente,
+		-- senza drift da clamp (che con i delta accumulava slack: il
+		-- divisore si fermava e poi "recuperava" al ritorno) né da eventi
+		-- persi/coalescesi dal runtime.
+		if dragState.moved and splitPair then
 			if splitPair.axis == "h" then
 				if splitPair.boxW > 0 then
-					moveDivider(dx / splitPair.boxW)
+					local target = (fx - (dragState.grabOffset or 0) - splitPair.boxX) / splitPair.boxW
+					applyDividerRatio(splitPair, target)
 				end
 			else
 				if splitPair.boxH > 0 then
-					moveDivider(dy / splitPair.boxH)
+					local target = (fy - (dragState.grabOffset or 0) - splitPair.boxY) / splitPair.boxH
+					applyDividerRatio(splitPair, target)
 				end
 			end
 		end
 		dragState.lastX = fx
 		dragState.lastY = fy
+	else
+		-- Hover sul divisore: evidenzialo quando il puntatore gli è vicino
+		-- (e faccelo diventare il divisore attivo per il drag).
+		updateDividerHover(fx, fy)
 	end
-	-- Hover sul divisore: evidenzialo quando il puntatore gli è vicino.
-	updateDividerHover(fx, fy)
 	render()
 end
 
@@ -730,7 +841,27 @@ local _fzPointerDown = function(x, y)
 	if not fx or not fy then
 		return
 	end
-	dragState = { startX = fx, startY = fy, lastX = fx, lastY = fy, moved = false }
+	-- Issue 3: il drag targeting il divisore SOTTO IL PUNTATORE (entro
+	-- 16 px), non per forza l'ultima split. Se trovato, diventa il divisore
+	-- attivo (splitPair) così evidenziazione e pulsanti toolbar restano
+	-- coerenti con quello che si sta trascinando.
+	local div = findDividerAt(fx, fy)
+	if div then
+		splitPair = div
+		splitRatio = div.ratio
+	end
+	-- Issue 1: offset di presa = distanza puntatore→divisore al momento del
+	-- down. Durante il drag la posizione del divisore è una funzione ASSOLUTA
+	-- della posizione del puntatore (vedi _fzPointerMove): niente drift.
+	local grabOffset = nil
+	if splitPair then
+		if splitPair.axis == "h" then
+			grabOffset = fx - (splitPair.boxX + splitPair.boxW * splitRatio)
+		else
+			grabOffset = fy - (splitPair.boxY + splitPair.boxH * splitRatio)
+		end
+	end
+	dragState = { startX = fx, startY = fy, lastX = fx, lastY = fy, moved = false, grabOffset = grabOffset }
 end
 
 local _fzPointerUp = function(x, y)
@@ -889,6 +1020,10 @@ render = function()
 		gap = 4,
 		padding = 2,
 		fill = "surface_container/0.95",
+		-- Issue 2 (z-order): la toolbar è l'ULTIMO figlio della column
+		-- (renderizzata dopo il pixelStream → sopra di esso), ma in flow
+		-- starebbe in fondo: translateY la riporta a y=0 (vedi layer.render).
+		translateY = -(usableH() - TOOLBAR_H),
 	}, {
 		ui.label({ text = STR.title, fontWeight = "bold", color = "primary" }),
 		ui.button({ text = noctalia.tr("editor.split_h"), controlSize = "sm", tooltip = STR.split_h_tooltip, onClick = function() splitFocused("h") end }),
@@ -970,6 +1105,19 @@ render = function()
 		ui.button({ text = noctalia.tr("editor.delete"), controlSize = "sm", variant = "destructive", tooltip = STR.delete_tooltip, onClick = function() deleteFocused() end }),
 		ui.button({ text = noctalia.tr("editor.save"), controlSize = "sm", variant = "primary", tooltip = STR.save_tooltip, onClick = function() save() end }),
 		ui.button({ text = noctalia.tr("editor.cancel"), controlSize = "sm", variant = "ghost", tooltip = STR.cancel_tooltip, onClick = function() cancel() end }),
+		-- Issue 3: campo nome del layout (mancava): a destra di "Annulla".
+		-- onChange aggiorna layoutName usato da save()/buildLayout(). La key
+		-- segue inputKey così il campo viene ricreato con il nome del layout
+		-- aperto (openEditor incrementa inputKey).
+		ui.input({
+			key = "layoutname-" .. inputKey,
+			value = layoutName,
+			placeholder = STR.layout_name_ph,
+			width = 150,
+			controlSize = "sm",
+			tooltip = STR.layout_name_tooltip,
+			onChange = function(text) layoutName = text end,
+		}),
 	})
 
 	-- Zone: ogni zona è un ui.column con size esplicita e translate che
@@ -1159,7 +1307,15 @@ render = function()
 		placeholder = "",
 		onChange = function(text) onKeyChar(text) end,
 	})
-	layer.render(ui.column({ align = "start" }, { toolbar, zonesContainer, keySink }))
+	-- Issue 2 (z-order): in Noctalia gli ultimi nodi renderizzati sono SOPRA.
+	-- Prima la toolbar era il primo figlio → SOTTO il pixelStream (che
+	-- intercetta i pointer event): i click sui bottoni non funzionavano.
+	-- Ora la toolbar è l'ULTIMO figlio (z-order sopra il pixelStream) e con
+	-- translateY torna in cima al flow: zonesContainer (flexGrow=1) occupa
+	-- oh - 1 - TOOLBAR_H, keySink 1 px, quindi la toolbar sta in flow a
+	-- y = oh - TOOLBAR_H; il translateY nel costruttore della row
+	-- (translateY = -(usableH() - TOOLBAR_H)) la riporta a y=0.
+	layer.render(ui.column({ align = "start" }, { zonesContainer, keySink, toolbar }))
 end
 
 -- ---------------------------------------------------------------------------

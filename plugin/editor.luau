@@ -1111,8 +1111,8 @@ render = function()
 	local ow, oh = usableW(), usableH()
 	local areaH = oh
 
-	-- Toolbar (ULTIMO figlio: z-order sopra le zone → cliccabile; translateY
-	-- la riporta a y=0 nonostante il flow la metta in fondo).
+	-- Toolbar (PRIMO figlio: flow y=0, posizione naturale in alto).
+	-- Le zone usano translateY per partire da y=0 e non la coprono.
 	local focused = zones[focusedIndex]
 	local primary = noctalia.getColor("primary") or "#4f9dde"
 
@@ -1128,7 +1128,6 @@ render = function()
 		gap = 4,
 		padding = 2,
 		fill = "surface_container/0.95",
-		translateY = -(usableH() - TOOLBAR_H),
 	}, {
 		ui.label({ text = STR.title, fontWeight = "bold", color = "primary" }),
 		ui.button({ text = noctalia.tr("editor.split_h"), controlSize = "sm", tooltip = STR.split_h_tooltip, onClick = function() splitFocused("h") end }),
@@ -1412,12 +1411,9 @@ render = function()
 		placeholder = "",
 		onChange = function(text) onKeyChar(text) end,
 	})
-	-- FIX toolbar invisibile: la toolbar è l'ULTIMO figlio (z-order sopra →
-	-- cliccabile) ma il flow la mette in fondo (flexGrow=1 di zonesContainer).
-	-- translateY = -(usableH() - TOOLBAR_H) la riporta a y=0. zonesContainer è
-	-- il PRIMO figlio (parte da y=0); le zone usano translateY = zy - flowY
-	-- (senza -TOOLBAR_H) per il posizionamento assoluto.
-	layer.render(ui.column({ align = "start" }, { zonesContainer, toolbar, keySink }))
+	-- Toolbar come PRIMO figlio: flow y=0 (posizione naturale in alto).
+	-- Le zone usano translateY = zy - flowY per posizionarsi da y=0.
+	layer.render(ui.column({ align = "start" }, { toolbar, zonesContainer, keySink }))
 end
 
 -- ---------------------------------------------------------------------------

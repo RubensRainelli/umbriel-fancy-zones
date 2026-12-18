@@ -19,7 +19,7 @@
   <text x="320" y="274" font-size="14" fill="#334155">Previous / next layout</text>
 
   <rect x="40" y="306" width="250" height="44" rx="8" fill="#e2e8f0" stroke="#94a3b8" stroke-width="1.5"/>
-  <text x="165" y="334" text-anchor="middle" font-size="14" font-weight="bold" fill="#1e293b">Mod+Shift+Space</text>
+  <text x="165" y="334" text-anchor="middle" font-size="14" font-weight="bold" fill="#1e293b">Mod+Shift+Tab</text>
   <text x="320" y="334" font-size="14" fill="#334155">Show / hide zone overlay</text>
 
   <rect x="40" y="366" width="250" height="44" rx="8" fill="#e2e8f0" stroke="#94a3b8" stroke-width="1.5"/>

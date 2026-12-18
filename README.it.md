@@ -69,7 +69,7 @@ Verifica che tutto funzioni: `fzctl ping` deve rispondere `pong` in meno di
 
   ![Widget e pannello](docs/images/widget-panel.svg)
 
-- **Overlay delle zone** — premi `Mod+Shift+Space` per mostrare l'overlay
+- **Overlay delle zone** — premi `Mod+Shift+Tab` per mostrare l'overlay
   delle zone; clicca una zona per agganciarvi la finestra focus.
 
   ![Overlay delle zone](docs/images/overlay-zones.svg)

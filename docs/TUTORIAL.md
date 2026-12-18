@@ -44,7 +44,7 @@ preset, change the workspace mode, and open the visual editor.
 
 ### Zone overlay
 
-Press `Mod+Shift+Space` to show the zone overlay: a semi-transparent picture of
+Press `Mod+Shift+Tab` to show the zone overlay: a semi-transparent picture of
 the active layout on your screen. You can snap a window by clicking a zone in
 the overlay, or use the hotkeys below.
 
@@ -73,7 +73,7 @@ custom layout:
 | `Mod+Shift+B` | Snap to a bounding box (e.g. zones 1+2) |
 | `Mod+Page_Up` / `Mod+Page_Down` | Cycle to the previous / next zone |
 | `Mod+Shift+[` / `Mod+Shift+]` | Previous / next layout |
-| `Mod+Shift+Space` | Show / hide the zone overlay |
+| `Mod+Shift+Tab` | Show / hide the zone overlay |
 | `Mod+Shift+E` | Open the zone editor |
 
 All chords are configurable in `~/.config/umbriel/config.toml`.

@@ -63,7 +63,7 @@ Verify everything works: `fzctl ping` should answer `pong` in under 100 ms.
 
   ![Widget and panel](docs/images/widget-panel.svg)
 
-- **Zone overlay** — press `Mod+Shift+Space` to show the zone overlay; click
+- **Zone overlay** — press `Mod+Shift+Tab` to show the zone overlay; click
   a zone to snap the focused window into it.
 
   ![Zone overlay](docs/images/overlay-zones.svg)

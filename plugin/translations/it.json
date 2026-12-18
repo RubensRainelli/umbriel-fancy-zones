@@ -25,6 +25,7 @@
 	"editor.cancel": "Annulla",
 	"editor.no_split_pair": "Nessuna coppia di split da unire (esegui prima uno split).",
 	"editor.cannot_delete_last_zone": "Impossibile eliminare l'unica zona restante.",
+	"editor.zone_too_small": "Zona troppo piccola per lo split: ogni metà deve misurare almeno {min} px (minimo FancyZones).",
 	"editor.save_rejected": "Salvataggio rifiutato: {error}",
 	"editor.mailbox_write_failed": "Impossibile scrivere la richiesta nella mailbox del daemon.",
 	"editor.layout_custom": "Layout custom",

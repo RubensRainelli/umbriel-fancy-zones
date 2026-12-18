@@ -70,7 +70,7 @@ Chord di default (tutte con `repeat = false`):
 | `Mod+Shift+b` | snap bounding box zone 1+2 |
 | `Mod+Page_Up` / `Mod+Page_Down` | cycle zona precedente / successiva (con wrap) |
 | `Mod+Shift+bracketleft` / `Mod+Shift+bracketright` | layout precedente / successivo |
-| `Mod+Shift+space` | overlay zone on/off |
+| `Mod+Shift+Tab` | overlay zone on/off |
 | `Mod+Shift+e` | editor zone |
 
 Hot corner di esempio: `hot_corners.top_left.action = "spawn fzctl snap --zone 1"`.

@@ -25,6 +25,7 @@
 	"editor.cancel": "Cancel",
 	"editor.no_split_pair": "No split pair to merge (perform a split first).",
 	"editor.cannot_delete_last_zone": "Cannot delete the only remaining zone.",
+	"editor.zone_too_small": "Zone too small to split: each half must be at least {min} px (FancyZones minimum).",
 	"editor.save_rejected": "Save rejected: {error}",
 	"editor.mailbox_write_failed": "Could not write the request to the daemon mailbox.",
 	"editor.layout_custom": "Custom layout",

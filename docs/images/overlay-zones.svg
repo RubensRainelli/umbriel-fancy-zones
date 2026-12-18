@@ -22,5 +22,5 @@
   <text x="255" y="337" text-anchor="middle" font-size="15" font-weight="bold" fill="#4338ca">Zone 3</text>
   <text x="545" y="337" text-anchor="middle" font-size="15" font-weight="bold" fill="#4338ca">Zone 4</text>
 
-  <text x="400" y="492" text-anchor="middle" font-size="14" fill="#64748b">Snap: Mod+Shift+1 … 4 · Cycle: Mod+Page_Up / Mod+Page_Down · Toggle overlay: Mod+Shift+Space</text>
+  <text x="400" y="492" text-anchor="middle" font-size="14" fill="#64748b">Snap: Mod+Shift+1 … 4 · Cycle: Mod+Page_Up / Mod+Page_Down · Toggle overlay: Mod+Shift+Tab</text>
 </svg>

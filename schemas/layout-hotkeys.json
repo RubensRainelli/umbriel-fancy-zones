@@ -110,7 +110,7 @@
         { "chord": "Mod+Shift+N", "action": { "type": "layout-next" }, "enabled": true },
         { "chord": "Mod+Shift+P", "action": { "type": "layout-prev" }, "enabled": true },
         { "chord": "Mod+Shift+E", "action": { "type": "editor-open" }, "enabled": true },
-        { "chord": "Mod+Shift+O", "action": { "type": "overlay-toggle" }, "enabled": true }
+        { "chord": "Mod+Shift+Tab", "action": { "type": "overlay-toggle" }, "enabled": true }
       ]
     }
   ]

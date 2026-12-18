@@ -121,7 +121,7 @@ if [ ! -f "$CONFIG_DIR/layout-hotkeys.json" ]; then
     { "chord": "Mod+Page_Down", "action": { "type": "cycle-next" }, "enabled": true },
     { "chord": "Mod+Shift+bracketleft", "action": { "type": "layout-prev" }, "enabled": true },
     { "chord": "Mod+Shift+bracketright", "action": { "type": "layout-next" }, "enabled": true },
-    { "chord": "Mod+Shift+space", "action": { "type": "overlay-toggle" }, "enabled": true },
+    { "chord": "Mod+Shift+Tab", "action": { "type": "overlay-toggle" }, "enabled": true },
     { "chord": "Mod+Shift+e", "action": { "type": "editor-open" }, "enabled": true }
   ]
 }
@@ -180,7 +180,7 @@ cat <<'EOF'
         Mod+Shift+b            snap bounding box zone 1+2
         Mod+Page_Up/Down       cycle zona precedente/successiva
         Mod+Shift+[ / ]        layout precedente/successivo
-        Mod+Shift+space        overlay on/off
+        Mod+Shift+Tab          overlay on/off
         Mod+Shift+e            editor zone
 
  3. VERIFICA:

@@ -44,7 +44,8 @@
 "Mod+Shift+bracketleft" = { action = "spawn fzctl layout prev", repeat = false }
 "Mod+Shift+bracketright" = { action = "spawn fzctl layout next", repeat = false }
 # Overlay zone (mostra/nasconde la layer del plugin Noctalia)
-"Mod+Shift+space" = { action = "spawn fzctl overlay toggle", repeat = false }
+# NB: NON usare Mod+Shift+Space: è la chord base di Umbriel per lo scratchpad.
+"Mod+Shift+Tab" = { action = "spawn fzctl overlay toggle", repeat = false }
 # Editor zone interattivo (plugin Noctalia)
 "Mod+Shift+e" = { action = "spawn fzctl editor open", repeat = false }
 

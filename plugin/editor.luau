@@ -41,14 +41,47 @@
 --    un'entry [[panel]] con capture_keys, escluso dai contratti congelati.
 --
 -- 3) PREVIEW: le zone sono disegnate in frazioni della usable area mappate sui
---    pixel logici dell'output (noctalia.outputs()). La toolbar occupa i primi
---    56 px in flow: le zone sono disegnate nell'area restante (proporzioni
---    corrette, offset di 56 px rispetto alla posizione reale a schermo: è una
---    preview, le geometrie definitive sono calcolate dal daemon).
+--    pixel logici dell'output (noctalia.outputs()). La layer editor viene
+--    configurata (noctalia.layer.configure, margins) perché coincida con la
+--    usable area: la toolbar NON copre più la barra Noctalia. La toolbar
+--    occupa i primi TOOLBAR_H px in flow (48 px, ridotti da 56 per lasciare
+--    più canvas alle zone): le zone sono disegnate nell'area restante
+--    (proporzioni corrette, offset di TOOLBAR_H px rispetto alla posizione
+--    reale a schermo: è una preview, le geometrie definitive sono calcolate
+--    dal daemon).
 --
 -- 4) POSizionAMENTO ASSOLUTO: il sistema ui.* è flexbox; le zone usano
 --    translateX/translateY (plugin_api 52) che compensano la posizione di
 --    flow (somma delle altezze precedenti nella colonna).
+--
+-- INTERAZIONE STILE FANCYZONES — cosa è fattibile con le [[layer]] Noctalia
+-- 5.8.0 (doc declarative-ui) e cosa no:
+--   FATTIBILE (implementato):
+--     * Split H/V con pulsanti dedicati + tasti s/S (il "tasto decide la
+--       direzione" di FancyZones è coperto da Split H / Split V).
+--     * Ridimensionamento divisore via ui.slider (drag mouse) + pulsanti −/+
+--       (equivalente del "Shift+drag" di FancyZones, che le layer non hanno).
+--     * Dimensione minima zona 200x200 px: clampRatioForMinSize impedisce
+--       split/divisori che creerebbero metà < 200 px.
+--     * Hover: il puntatore "ingrossa" la zona (border 1→2, fill più intenso)
+--       via onHover — l'equivalente del "mouse che ingrossa la linea".
+--     * Preview sempre visibile: dopo uno split il divisore è il confine fra
+--       le due metà (border), con dimensioni live in px/% dentro ogni zona.
+--   NON FATTIBILE (limiti delle layer, motivati):
+--     * Click sinistro alla posizione del click per aggiungere un divisore:
+--       onClick delle layer NON fornisce coordinate (solo il nodo cliccato).
+--     * Click destro per eliminare un divisore: onRightClick esiste solo su
+--       ui.button, non su ui.column/row/box (dove stanno le zone). Il merge
+--       resta via pulsante "Merge" / tasto m.
+--     * Alt per cambiare modalità H/V e Shift+drag: i modificatori non sono
+--       tasti stampabili, quindi non arrivano al key sink (le layer non hanno
+--       onKey; solo i panel con capture_keys).
+--     * Preview linea che segue il mouse / drag del divisore sotto il
+--       puntatore: le layer non hanno pointer-move con coordinate. Gli unici
+--       nodi con coordinate sono ui.graph (controllo a grafico, non canvas
+--       puntatore) e ui.pixelStream (canvas completo, ma richiede un processo
+--       companion che parli il pixel-stream socket protocol: il runtime Luau
+--       non espone API socket e un helper nativo è fuori scope).
 
 local Transport = require("./transport.luau")
 
@@ -64,7 +97,17 @@ local layoutId = nil
 local layoutName = noctalia.tr("editor.layout_custom")
 local inputKey = 0
 local zoneCounter = 0
-local TOOLBAR_H = 56
+-- TOOLBAR_H: altezza della toolbar in flow. Ridotta a 48 (da 56) con
+-- controlSize="sm" sui controlli: la toolbar era un flusso che occupava i
+-- primi 56 px del layer full-screen, coprendo la barra Noctalia (34 px) +
+-- 22 px di usable area e rendendo "irraggiungibile" la fascia superiore.
+-- Con 48 px si mangia meno canvas; in più la layer ora coincide con la
+-- usable area (vedi applyUsableAreaMargins), quindi la toolbar resta sotto
+-- la barra e le zone partono comunque sotto la toolbar.
+local TOOLBAR_H = 48
+-- Dimensione minima di una zona (px logici): FancyZones non permette zone
+-- più piccole di 200x200. Applicata in splitFocused/moveDivider.
+local MIN_ZONE_PX = 200
 
 -- ---------------------------------------------------------------------------
 -- Stringhe UI: i valori sono ora chiavi di traduzione risolte via
@@ -88,6 +131,9 @@ local STR = {
 
 -- Unità di misura attiva per gli input delle dimensioni: "pct" oppure "px".
 local unitMode = "pct"
+-- Zona sotto il puntatore (onHover): border più spesso, stile FancyZones
+-- ("il mouse ingrossa la linea di divisione"). nil = nessuna hover.
+local hoveredZoneId = nil
 -- Usable area dell'output di riferimento ({x,y,w,h} in px logici), ricevuta
 -- dal daemon nell'evento editor.open. Serve per la conversione px↔frazione.
 local usableArea = nil
@@ -220,6 +266,16 @@ local function applyDimToZone(z, text, which)
 	end
 	-- Clamp: la frazione deve restare 0..1 (il daemon valida x+w ≤ 1).
 	frac = math.clamp(frac, 0.001, 1)
+	-- Dimensione minima FancyZones (200x200 px): una zona non può scendere
+	-- sotto MIN_ZONE_PX su nessun asse, nemmeno via input digitato. Se l'asse
+	-- dell'area usable è più piccolo di MIN_ZONE_PX il clamp non si applica.
+	local axisPx = (which == "w") and usableW() or usableH()
+	if axisPx >= MIN_ZONE_PX then
+		local minFrac = MIN_ZONE_PX / axisPx
+		if frac < minFrac then
+			frac = minFrac
+		end
+	end
 	if which == "w" then
 		z.w = frac
 	else
@@ -253,6 +309,17 @@ local function focusZone(i)
 	end
 end
 
+--- Clamp di un ratio di split perché entrambe le metà restino >= MIN_ZONE_PX.
+--- Ritorna nil se la box è troppo piccola per essere splittata (< 2*MIN_ZONE_PX):
+--- in FancyZones una zona non può scendere sotto i 200x200 px.
+local function clampRatioForMinSize(boxPx, ratio)
+	if (boxPx or 0) < 2 * MIN_ZONE_PX then
+		return nil
+	end
+	local minRatio = MIN_ZONE_PX / boxPx
+	return math.clamp(ratio or 0.5, minRatio, 1 - minRatio)
+end
+
 local function splitFocused(axis)
 	if #zones == 0 then
 		return
@@ -261,7 +328,18 @@ local function splitFocused(axis)
 	if not z then
 		return
 	end
-	local ratio = splitRatio
+	-- Dimensione minima FancyZones: la zona deve misurare almeno 2*MIN_ZONE_PX
+	-- nella direzione dello split, altrimenti le due metà sarebbero < 200 px.
+	local ratio
+	if axis == "h" then
+		ratio = clampRatioForMinSize(fracToPxW(z.w), splitRatio)
+	else
+		ratio = clampRatioForMinSize(fracToPxH(z.h), splitRatio)
+	end
+	if not ratio then
+		noctalia.notify("Umbriel FancyZones", noctalia.tr("editor.zone_too_small", { min = tostring(MIN_ZONE_PX) }))
+		return
+	end
 	local a, b
 	if axis == "h" then
 		a = { id = nextZoneId(), name = z.name, x = z.x, y = z.y, w = z.w * ratio, h = z.h }
@@ -293,7 +371,16 @@ local function moveDivider(delta)
 	if not splitPair then
 		return
 	end
-	splitRatio = math.clamp(splitRatio + delta, 0.05, 0.95)
+	-- Clamp del divisore: oltre al margine 0.05..0.95, nessuna metà deve
+	-- scendere sotto MIN_ZONE_PX (FancyZones min 200x200).
+	local boxPx = splitPair.axis == "h" and fracToPxW(splitPair.boxW) or fracToPxH(splitPair.boxH)
+	local lo, hi = 0.05, 0.95
+	if (boxPx or 0) >= 2 * MIN_ZONE_PX then
+		local minRatio = MIN_ZONE_PX / boxPx
+		lo = math.max(lo, minRatio)
+		hi = math.min(hi, 1 - minRatio)
+	end
+	splitRatio = math.clamp(splitRatio + delta, lo, hi)
 	local ai = findZoneIndex(splitPair.aId)
 	local bi = findZoneIndex(splitPair.bId)
 	if not ai or not bi then
@@ -471,7 +558,10 @@ end
 -- ---------------------------------------------------------------------------
 
 render = function()
-	local ow, oh = outputSize()
+	-- Canvas di mappatura: la usable area se la layer le coincide (margins
+	-- applicati da applyUsableAreaMargins), altrimenti l'output logico.
+	-- usableW/usableH implementano già questo fallback.
+	local ow, oh = usableW(), usableH()
 	local areaH = oh - TOOLBAR_H
 
 	-- Toolbar (primo figlio in flow: occupa i primi TOOLBAR_H px).
@@ -483,37 +573,46 @@ render = function()
 	local toolbar = ui.row({
 		height = TOOLBAR_H,
 		align = "center",
-		gap = 8,
+		gap = 6,
 		padding = 8,
 		fill = "surface_container/0.95",
 	}, {
 		ui.label({ text = STR.title, fontWeight = "bold", color = "primary" }),
-		ui.button({ text = noctalia.tr("editor.split_h"), onClick = function() splitFocused("h") end }),
-		ui.button({ text = noctalia.tr("editor.split_v"), onClick = function() splitFocused("v") end }),
-		ui.button({ text = "−", tooltip = noctalia.tr("editor.divider_left_tooltip"), onClick = function() moveDivider(-0.02) end }),
-		ui.button({ text = "+", tooltip = noctalia.tr("editor.divider_right_tooltip"), onClick = function() moveDivider(0.02) end }),
+		ui.button({ text = noctalia.tr("editor.split_h"), controlSize = "sm", onClick = function() splitFocused("h") end }),
+		ui.button({ text = noctalia.tr("editor.split_v"), controlSize = "sm", onClick = function() splitFocused("v") end }),
+		ui.button({ text = "−", controlSize = "sm", tooltip = noctalia.tr("editor.divider_left_tooltip"), onClick = function() moveDivider(-0.02) end }),
+		ui.button({ text = "+", controlSize = "sm", tooltip = noctalia.tr("editor.divider_right_tooltip"), onClick = function() moveDivider(0.02) end }),
 		ui.slider({
 			min = 0.05,
 			max = 0.95,
 			step = 0.01,
 			value = splitRatio,
 			enabled = splitPair ~= nil,
-			width = 160,
+			controlSize = "sm",
+			width = 120,
 			onChange = function(v) moveDivider((tonumber(v) or 0.5) - splitRatio) end,
 		}),
 		-- Toggle unità di misura per le dimensioni della zona focus.
+		-- BUGFIX: selectedIndex è 0-BASED (verificato nel repo ufficiale:
+		-- `aspectRatioIndex = 0` = prima opzione, accesso `options[idx + 1]`).
+		-- Prima era `(unitMode == "px") and 2 or 1`: con unitMode="pct"
+		-- passava 1 → selezionava "px" (seconda opzione) mentre i valori erano
+		-- in %. Ora: 0 = "%", 1 = "px", coerente con unitMode.
 		ui.segmented({
 			options = { STR.unit_pct, STR.unit_px },
-			selectedIndex = (unitMode == "px") and 2 or 1,
+			selectedIndex = (unitMode == "px") and 1 or 0,
+			height = 32,
 			tooltip = STR.unit_tooltip,
-			onChange = function(a, b)
-				-- Firma: (indice, valore) oppure (valore); difensivo come in
-				-- panel.luau. Il valore è l'etichetta dell'opzione scelta.
-				local value = b
-				if type(value) ~= "string" and type(a) == "string" then
-					value = a
+			onChange = function(index, value)
+				-- Firma: (indice, valore), entrambi stringhe. L'indice è la
+				-- fonte primaria (0 = "%", 1 = "px"); il valore è un fallback
+				-- difensivo nel caso la firma cambi.
+				local idx = tonumber(index)
+				if idx ~= nil then
+					unitMode = (idx >= 1) and "px" or "pct"
+				else
+					unitMode = (value == STR.unit_px) and "px" or "pct"
 				end
-				unitMode = (value == STR.unit_px) and "px" or "pct"
 				-- Ricrea i campi dimensione con i valori nella nuova unità.
 				dimWText = nil
 				dimHText = nil
@@ -524,11 +623,16 @@ render = function()
 		-- Campi dimensione (Larghezza × Altezza) della zona focus, nell'unità
 		-- attiva. value = testo iniziale: i campi vengono ricreati (key legata
 		-- a inputKey+unità) così mostrano i valori aggiornati della zona.
+		-- BUGFIX toolbar destra: etichetta "×" esplicita fra i due campi +
+		-- controlSize="sm" così niente viene tagliato e si legge subito che
+		-- sono Larghezza × Altezza.
+		ui.label({ text = "W", color = "on_surface_variant", fontSize = 12 }),
 		ui.input({
 			key = "dimw-" .. inputKey .. "-" .. unitMode,
 			value = focused and zoneDimInUnit(focused, "w") or "",
 			placeholder = STR.width_ph,
-			width = 90,
+			width = 84,
+			controlSize = "sm",
 			submitOnEnter = true,
 			onChange = function(text) dimWText = text end,
 			onSubmit = function(text)
@@ -536,11 +640,13 @@ render = function()
 				applyStoredDims()
 			end,
 		}),
+		ui.label({ text = "×", color = "on_surface_variant", fontSize = 12 }),
 		ui.input({
 			key = "dimh-" .. inputKey .. "-" .. unitMode,
 			value = focused and zoneDimInUnit(focused, "h") or "",
 			placeholder = STR.height_ph,
-			width = 90,
+			width = 84,
+			controlSize = "sm",
 			submitOnEnter = true,
 			onChange = function(text) dimHText = text end,
 			onSubmit = function(text)
@@ -548,11 +654,11 @@ render = function()
 				applyStoredDims()
 			end,
 		}),
-		ui.button({ text = STR.apply, tooltip = STR.apply_tooltip, onClick = function() applyStoredDims() end }),
-		ui.button({ text = noctalia.tr("editor.merge"), onClick = function() mergeFocused() end }),
-		ui.button({ text = noctalia.tr("editor.delete"), variant = "destructive", onClick = function() deleteFocused() end }),
-		ui.button({ text = noctalia.tr("editor.save"), variant = "primary", onClick = function() save() end }),
-		ui.button({ text = noctalia.tr("editor.cancel"), variant = "ghost", onClick = function() cancel() end }),
+		ui.button({ text = STR.apply, controlSize = "sm", tooltip = STR.apply_tooltip, onClick = function() applyStoredDims() end }),
+		ui.button({ text = noctalia.tr("editor.merge"), controlSize = "sm", onClick = function() mergeFocused() end }),
+		ui.button({ text = noctalia.tr("editor.delete"), controlSize = "sm", variant = "destructive", onClick = function() deleteFocused() end }),
+		ui.button({ text = noctalia.tr("editor.save"), controlSize = "sm", variant = "primary", onClick = function() save() end }),
+		ui.button({ text = noctalia.tr("editor.cancel"), controlSize = "sm", variant = "ghost", onClick = function() cancel() end }),
 		ui.label({ text = STR.focus_px .. focusedLabel .. " · " .. focusedPx, color = "on_surface_variant" }),
 		-- Key sink: input focusato, frame nascosto, ricreato a ogni tasto.
 		ui.input({
@@ -576,11 +682,14 @@ render = function()
 		local zh = (tonumber(z.h) or 0) * areaH
 		if zw > 0 and zh > 0 then
 			local isFocused = (i == focusedIndex)
+			local isHovered = (hoveredZoneId == tostring(z.id or i))
 			local primary = noctalia.getColor("primary") or "#4f9dde"
-			-- fill: zona focus più intensa (alpha 0.45), altre 0.18
-			local alpha = isFocused and 0.45 or 0.18
+			-- fill: zona focus più intensa (alpha 0.45), hover 0.30, altre 0.18
+			local alpha = isFocused and 0.45 or (isHovered and 0.30 or 0.18)
 			local a = math.clamp(math.floor(alpha * 255 + 0.5), 0, 255)
 			local fillHex = (type(primary) == "string" and #primary >= 7) and (primary .. string.format("%02x", a)) or "#4f9dde"
+			-- border: focus=3, hover=2 (FancyZones "il mouse ingrossa la linea"), altre=1
+			local bw = isFocused and 3 or (isHovered and 2 or 1)
 			local box = ui.column({
 				key = "zone-" .. tostring(z.id or i),
 				width = zw,
@@ -589,10 +698,21 @@ render = function()
 				translateY = zy - flowY,
 				fill = fillHex,
 				border = primary,
-				borderWidth = isFocused and 3 or 1,
+				borderWidth = bw,
 				align = "center",
 				justify = "center",
 				onClick = function() focusZone(i) end,
+				-- Hover FancyZones: il puntatore "ingrossa" la zona/bordo.
+				-- Guard: render() solo allo stato change (no loop; il nodo ha
+				-- key stabile, Noctalia lo aggiorna in-place senza distruggerlo).
+				onHover = function(state)
+					local id = tostring(z.id or i)
+					local newHover = (state == "true") and id or nil
+					if hoveredZoneId ~= newHover then
+						hoveredZoneId = newHover
+						render()
+					end
+				end,
 			}, {
 				ui.label({
 					text = tostring(z.name or z.id or ""),
@@ -620,6 +740,9 @@ end
 -- ---------------------------------------------------------------------------
 -- Lifecycle
 -- ---------------------------------------------------------------------------
+
+-- Forward: definita sotto (serve anche al fallback status, che gira dopo).
+local applyUsableAreaMargins
 
 --- Fallback: se il payload editor.open non contiene usableArea, la
 --- richiediamo con `status` (che la espone in outputs[].usableArea) e la
@@ -657,11 +780,39 @@ local function requestUsableAreaFromStatus()
 				w = tonumber(ua.w),
 				h = tonumber(ua.h),
 			}
+			applyUsableAreaMargins(usableArea)
 			render()
 		else
 			notifyNoUsableArea()
 		end
 	end)
+end
+
+--- BUGFIX "area superiore inutilizzabile": la layer editor è full-screen e la
+--- toolbar in cima copriva la barra Noctalia (usable area 3440x1360+0+34 →
+--- barra 34 px) più una fascia di canvas. Configuriamo la layer perché
+--- coincida con la usable area (margins = inset rispetto ai bordi
+--- dell'output, plugin_api 36): la toolbar resta SOTTO la barra, le zone
+--- partono sotto la toolbar e il preview è mappato sulla usable area reale.
+--- Se il payload non contiene usableArea non tocchiamo i margins
+--- (comportamento precedente, full-screen).
+applyUsableAreaMargins = function(ua)
+	if type(ua) ~= "table" then
+		return
+	end
+	local ow, oh = outputSize()
+	local ux = tonumber(ua.x) or 0
+	local uy = tonumber(ua.y) or 0
+	local uw = tonumber(ua.w) or ow
+	local uh = tonumber(ua.h) or oh
+	noctalia.layer.configure("editor", {
+		margins = {
+			top = math.max(0, uy),
+			bottom = math.max(0, oh - (uy + uh)),
+			left = math.max(0, ux),
+			right = math.max(0, ow - (ux + uw)),
+		},
+	})
 end
 
 local function openEditor(payload)
@@ -683,6 +834,7 @@ local function openEditor(payload)
 			w = tonumber(payload.usableArea.w) or 0,
 			h = tonumber(payload.usableArea.h) or 0,
 		}
+		applyUsableAreaMargins(usableArea)
 	else
 		usableArea = nil
 		requestUsableAreaFromStatus()

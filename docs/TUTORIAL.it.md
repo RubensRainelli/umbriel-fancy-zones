@@ -51,7 +51,7 @@ preset di default, cambiare la modalità workspace e aprire l'editor visuale.
 
 ### Overlay delle zone
 
-Premi `Mod+Shift+Space` per mostrare l'overlay delle zone: un'immagine
+Premi `Mod+Shift+Tab` per mostrare l'overlay delle zone: un'immagine
 semi-trasparente del layout attivo sullo schermo. Puoi agganciare una finestra
 cliccando una zona nell'overlay, oppure usare le scorciatoie qui sotto.
 
@@ -81,7 +81,7 @@ un layout personalizzato:
 | `Mod+Shift+B` | Aggancia al bounding box (es. zone 1+2) |
 | `Mod+Page_Up` / `Mod+Page_Down` | Passa alla zona precedente / successiva |
 | `Mod+Shift+[` / `Mod+Shift+]` | Layout precedente / successivo |
-| `Mod+Shift+Space` | Mostra / nascondi l'overlay delle zone |
+| `Mod+Shift+Tab` | Mostra / nascondi l'overlay delle zone |
 | `Mod+Shift+E` | Apri l'editor delle zone |
 
 Tutte le chord sono configurabili in `~/.config/umbriel/config.toml`.

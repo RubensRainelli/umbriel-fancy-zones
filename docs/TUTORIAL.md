@@ -58,9 +58,18 @@ Press `Mod+Shift+E` (or click **Open visual editor** in the panel) to design a
 custom layout:
 
 - **Move the mouse** over the editor: a vertical line follows the pointer.
-  **Left-click** splits the zone at the clicked position, FancyZones-style.
-- **Right-click** flips the line to horizontal; a left-click then splits
-  top/bottom.
+  When the pointer comes near the active divider (within 16 px) the divider
+  is drawn thicker (4 px) and **blinks**, to show that holding the mouse
+  button moves it. (Known limit: there is no pointer-leave handler, so if
+  the pointer exits without moving, the highlight stays until you come back
+  near.)
+- **Mouse commands**: a normal **left-click** selects the zone under the
+  pointer (and the dividers to move with long-press/drag);
+  **Shift+left-click** splits at the pointer position;
+  **Ctrl+left-click** deletes the zone under the pointer. Modifiers are
+  tracked via the pixelStream's `onKeyEvent`, so they only arrive after the
+  surface has keyboard focus (from the first click on): the very first
+  Ctrl+click acts as a normal click.
 - **Drag the dividers** with the mouse to resize zones: a movement over
   8 px counts as a drag, otherwise the gesture is a click. No modifier is
   needed, so CTRL+drag works too.
@@ -72,11 +81,15 @@ custom layout:
 - Zones are never smaller than **200×200 px**: splits and divider drags are
   clamped to respect the minimum.
 - Type sizes in **%** or **px** — the editor shows the real pixel size live.
-- **Save** to keep the layout, or **Cancel** to discard it. The toolbar is a
-  single compact row (48 px) spanning the full width, with a tooltip on every
-  control. Note: on Noctalia 5.8.0 layers only receive keys through focused
-  controls, and `Esc` is discarded by the control runtime before reaching the
-  editor — the guaranteed way out is the **Cancel** button.
+- **Save** to keep the layout, or **Cancel** to discard it. **Esc** also
+  closes the editor: the pixelStream surface declares `onTextInput`/
+  `onKeyEvent`, so it becomes focusable with a left-click and keeps focus —
+  the `Escape` chord then reaches the editor and cancels it. Limit: the
+  first click on the surface is needed to give it keyboard focus. The
+  toolbar is a single compact row (**40 px**) spanning the full width, with
+  a tooltip on every control; the keyboard key sink is a hidden 1×1 node
+  placed *outside* the row (inside it, it caused truncation on the right
+  after "Cancel").
 
 ![Zone editor](images/editor.svg)
 

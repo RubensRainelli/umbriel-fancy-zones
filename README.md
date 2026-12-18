@@ -27,11 +27,14 @@ overlay, and an interactive editor.
 - **Zone overlay** — a semi-transparent picture of the active layout on
   screen; click a zone to snap into it.
 - **Visual editor** — FancyZones-style mouse interactions: a line follows the
-  pointer, left-click splits at the clicked position, right-click flips the
-  split axis, drag dividers to resize zones; plus keyboard shortcuts (split
-  `s`/`Shift+S`, merge `m`, delete `d` or the zone's **×** button — remaining
-  zones re-tile into a gap-free grid); type sizes in `%` or `px` with the real
-  pixel size shown live while you type.
+  pointer, normal left-click selects the zone under the pointer,
+  Shift+left-click splits at the clicked position, Ctrl+left-click deletes
+  the zone under the pointer, drag dividers to resize zones (the active
+  divider thickens and blinks when the pointer is near); plus keyboard
+  shortcuts (split `s`/`Shift+S`, merge `m`, delete `d` or the zone's **×**
+  button — remaining zones re-tile into a gap-free grid); type sizes in `%`
+  or `px` with the real pixel size shown live while you type. `Esc` closes
+  the editor (after the first click gives the surface keyboard focus).
 - **Bar widget** — a `layout` icon in the Noctalia bar opens the control
   panel (workspace layout, default preset, workspace mode, editor).
 - **Configurable hotkeys** — all chords are defined in
@@ -75,9 +78,9 @@ Verify everything works: `fzctl ping` should answer `pong` in under 100 ms.
 - **Zone editor** — press `Mod+Shift+E` to design a custom layout: split
   (`s` / `Shift+S`), merge (`m`), delete (`d` or the zone's **×** button,
   with automatic re-tile), drag dividers, type sizes in `%` or `px`, then
-  save or cancel. Mouse works like FancyZones: click to split at the pointer
-  position, right-click to flip the split axis, drag dividers to resize. The
-  toolbar is a single compact row.
+  save or cancel. Mouse: normal click selects the zone under the pointer,
+  Shift+click splits at the pointer position, Ctrl+click deletes it, drag
+  dividers to resize. The toolbar is a single compact row (40 px).
 - **Hotkeys** — `Mod+Shift+1`…`4` snap to zones 1–4, `Mod+Shift+B` snaps to a
   bounding box, `Mod+Page_Up`/`Down` cycle zones, `Mod+Shift+[`/`]` switch
   layouts. All chords are configurable.

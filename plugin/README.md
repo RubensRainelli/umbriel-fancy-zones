@@ -31,7 +31,7 @@ supporto fino a 63) su **Umbriel 1.1.0** (Arch/CachyOS).
 | `plugin.toml` | Manifest: 2 entry `[[layer]]` (`overlay`, `editor`, entrambe lazy) + 1 entry `[[service]]` (`bridge`, sempre viva) + 1 entry `[[widget]]` (`zones`) + 1 entry `[[panel]]` (`zones-panel`) + schema `[[setting]]` |
 | `bridge.luau` | Service persistente: riceve gli eventi push del daemon, mostra/nasconde le layer, inoltra i payload via `noctalia.state`, debounce OSD `layout.changed`, polling fallback della mailbox |
 | `overlay.luau` | Layer overlay: disegna le zone (px logici) con `layer.render(ui.*)`, theming live via `noctalia.getColor`, click→snap in modalità editor |
-| `editor.luau` | Layer editor interattivo: interazioni mouse stile FancyZones via `ui.pixelStream` (linea che segue il puntatore, click per dividere alla posizione, drag divisori), split/merge, key sink tastiera (`ui.input` focusato), salva/cancella il layout |
+| `editor.luau` | Layer editor interattivo: interazioni mouse stile FancyZones via `ui.pixelStream` (linea che segue il puntatore, click sinistro = seleziona zona, Shift+click = taglia, Ctrl+click = elimina, drag divisori), split/merge, key sink tastiera (nodo nascosto 1×1 fuori dalla toolbar), salva/cancella il layout |
 | `widget.luau` | Widget bar: glyph statica `layout` (Tabler), al click apre il pannello `zones-panel` con `noctalia.togglePanel` |
 | `panel.luau` | Pannello di controllo: layout del workspace attuale, preset di default, modalità workspace (`noctalia.umbriel.action`), editor visuale |
 | `transport.luau` | Modulo condiviso: trasporto plugin→daemon tramite **mailbox su file** (vedi sotto) |
@@ -221,17 +221,19 @@ layout. Le etichette sono chiavi di traduzione in `translations/*.json`
   tramite i controlli focusati (non esiste `onKey` globale per le layer: è
   solo dei `[[panel]]` con `capture_keys` — tabella lifecycle della doc
   entries). L'editor usa un `ui.input` con `focus = true` e
-  `frameVisible = false` nella toolbar: cattura i tasti stampabili (`s`
-  split H, `S` split V, `d` delete con reflow, `m` merge). A ogni tasto
-  l'input viene ricreato con una `key` nuova così non accumula testo e
-  ri-cattura il focus (pattern documentato: il focus si prende una sola
-  volta, alla creazione, e serve una key nuova per rifocalizzare). Le frecce
-  non sono stampabili: il divisore si muove con lo `ui.slider` e i pulsanti
-  −/+ della toolbar. **Esc**: non è un tasto stampabile (utf32=0) e il
-  runtime dei controlli lo scarta prima del key sink (`input.cpp`: "Ignore
-  non-text keys that aren't handled below"); l'editor lo gestisce in modo
-  difensivo se arriva come carattere `\27`, altrimenti l'uscita è il
-  pulsante Cancel (limite di piattaforma Noctalia 5.8.0, non del plugin).
+  `frameVisible = false`, ma come **nodo nascosto 1×1 posto fuori dalla
+  toolbar** (dentro la riga, causava il troncamento a destra dopo
+  "Cancel"): cattura i tasti stampabili (`s` split H, `S` split V,
+  `d` delete con reflow, `m` merge). A ogni tasto l'input viene ricreato con
+  una `key` nuova così non accumula testo e ri-cattura il focus (pattern
+  documentato: il focus si prende una sola volta, alla creazione, e serve
+  una key nuova per rifocalizzare). Le frecce non sono stampabili: il
+  divisore si muove con lo `ui.slider` e i pulsanti −/+ della toolbar.
+  **Esc**: ora funziona — il pixelStream dichiara `onTextInput`/`onKeyEvent`,
+  quindi diventa focusabile col click sinistro e mantiene il focus; la chord
+  `"Escape"` con `pressed="true"` arriva all'editor che chiama `cancel()`.
+  Limite: serve un primo click sulla superficie del pixelStream per darle il
+  focus tastiera (prima di quel click Esc non ha destinazione).
 - **Delete senza buchi**: dopo una cancellazione le zone rimanenti vengono
   ri-tesellate a griglia (`reflowZones` in `editor.luau`: 1-2 zone → una
   riga; altrimenti `rows = ceil(sqrt(n))`, ogni riga tesa su tutta la
@@ -244,18 +246,31 @@ layout. Le etichette sono chiavi di traduzione in `translations/*.json`
   `$XDG_RUNTIME_DIR/umbriel-fz-editor.sock` (override `UMBRIEL_FZ_EDITOR_SOCK`)
   che risponde a ogni REQUEST con un frame RGBA trasparente 640×360 (double
   buffer memfd via SCM_RIGHTS), così il controllo è invisibile ma attivo sopra
-  le zone. Con questo: una linea verticale segue il puntatore, il click
-  sinistro taglia alla posizione cliccata (`splitAtPoint`), il click destro
-  commuta la linea su orizzontale, e `onPointerDown/Move/Up` tracciano il drag
-  dei divisori (soglia >8 px distingue drag da click; i modificatori non sono
-  necessari, quindi CTRL+drag è un superset). Limite minimo zona 200×200 px
-  rispettato (`clampRatioForMinSize`).
+  le zone. Il pixelStream usa `fit = "stretch"`: il frame riempie tutto il
+  nodo, quindi x/y 0..1 corrispondono linearmente a 0..larghezza/altezza del
+  layer (con `fit = "contain"` il frame veniva letterboxato e su ultrawide la
+  linea driftava verso i lati). Con questo: una linea verticale segue il
+  puntatore; **click sinistro normale** seleziona la zona sotto il puntatore
+  (e i divisori da spostare con long-press/drag), **Shift+click** taglia alla
+  posizione (`splitAtPoint`), **Ctrl+click** elimina la zona sotto il
+  puntatore; i modificatori sono tracciati via `onKeyEvent` del pixelStream
+  (chord `"Ctrl+Control_L"`, `"Shift+Shift_L"` ecc.) e arrivano solo dopo che
+  il pixelStream ha il focus (dal primo click in poi: il primissimo
+  Ctrl+click agisce da click normale). `onPointerDown/Move/Up` tracciano il
+  drag dei divisori (soglia >8 px distingue drag da click; nessun
+  modificatore necessario, quindi CTRL+drag è un superset). Quando il
+  puntatore è vicino al divisore attivo (soglia 16 px) questo viene disegnato
+  spesso 4 px e **lampeggia** (opacity 1.0/0.35 alternata ogni ~400 ms via
+  `update()`) per indicare che tenendo premuto si sposta; limite noto: non
+  esiste handler pointer-leave, se il puntatore esce senza muoversi
+  l'evidenziazione resta finché non si riavvicina. Limite minimo zona
+  200×200 px rispettato (`clampRatioForMinSize`).
 - **Limiti residui del mouse**: il pixelStream sopra le zone intercetta il
   puntatore, quindi l'`onHover` delle zone non scatta più (la linea del mouse
   sostituisce l'feedback hover) e il pulsante "×" dentro ogni zona resta
   esposto ma coperto dal pixelStream: il delete avviene via pulsante della
-  toolbar o tasto `d`. I modificatori (CTRL/Alt/Shift) non sono rilevabili
-  dalle layer, ma il drag del divisore non li richiede.
+  toolbar, tasto `d` o Ctrl+click. I modificatori sono rilevabili solo via
+  `onKeyEvent` del pixelStream (dal primo click in poi), non dalle layer.
 - **Delete col mouse**: `onRightClick` esiste solo su `ui.button` (doc
   declarative-ui), non su `ui.column`/`row`/`box` dove stanno le zone; ogni
   zona ha quindi un piccolo pulsante "×" (`ui.button`) che la elimina con
@@ -268,11 +283,12 @@ layout. Le etichette sono chiavi di traduzione in `translations/*.json`
   show e tick di 2 s), quindi il cambio tema shell si riflette senza riavvio.
 - **Preview dell'editor**: le zone sono disegnate in frazioni della usable
   area mappate sui pixel logici dell'output (`noctalia.outputs()`); la toolbar
-  (UNA riga compatta da 48 px: gap 4, padding 4, slider 90 px, campi W/H
-  72 px, key sink 24 px, tutti i controlli `controlSize="sm"`, etichette
-  verbose sostituite da tooltip) occupa i primi 48 px in flow su tutta la
-  larghezza, quindi la preview ha un offset di 48 px rispetto alla posizione
-  reale a schermo (le geometrie definitive sono calcolate dal daemon).
+  (UNA riga compatta da 40 px: gap 4, padding 2, slider 90 px, campi W/H
+  72 px, tutti i controlli `controlSize="sm"`, etichette verbose sostituite
+  da tooltip; il key sink tastiera è un nodo nascosto 1×1 fuori dalla riga)
+  occupa i primi 40 px in flow su tutta la larghezza, quindi la preview ha un
+  offset di 40 px rispetto alla posizione reale a schermo (le geometrie
+  definitive sono calcolate dal daemon).
 
 ## Debug
 

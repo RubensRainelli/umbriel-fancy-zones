@@ -65,9 +65,18 @@ Premi `Mod+Shift+E` (o clicca **Open visual editor** nel pannello) per creare
 un layout personalizzato:
 
 - **Muovi il mouse** sull'editor: una linea verticale segue il puntatore.
-  **Click sinistro** taglia la zona alla posizione cliccata, stile FancyZones.
-- **Click destro** commuta la linea su orizzontale; un click sinistro taglia
-  allora in alto/basso.
+  Quando il puntatore si avvicina al divisore attivo (entro 16 px) il
+  divisore viene disegnato più spesso (4 px) e **lampeggia**, per indicare
+  che tenendo premuto il mouse si sposta. (Limite noto: non esiste un
+  handler pointer-leave, quindi se il puntatore esce senza muoversi
+  l'evidenziazione resta finché non ci si riavvicina.)
+- **Comandi mouse**: un **click sinistro** normale seleziona la zona sotto
+  il puntatore (e i divisori da spostare con long-press/drag);
+  **Shift+click sinistro** taglia alla posizione del puntatore;
+  **Ctrl+click sinistro** elimina la zona sotto il puntatore. I modificatori
+  sono tracciati via `onKeyEvent` del pixelStream, quindi arrivano solo
+  dopo che la superficie ha il focus tastiera (dal primo click in poi): il
+  primissimo Ctrl+click agisce da click normale.
 - **Trascina i divisori** col mouse per ridimensionare le zone: un movimento
   oltre 8 px conta come drag, altrimenti il gesto è un click. Non serve
   nessun modificatore, quindi funziona anche CTRL+drag.
@@ -80,12 +89,15 @@ un layout personalizzato:
   divisori vengono limitati per rispettare il minimo.
 - Digita le dimensioni in **%** o **px** — l'editor mostra le dimensioni reali
   in pixel in tempo reale.
-- **Salva** per conservare il layout, oppure **Annulla** per scartarlo. La
-  toolbar è una singola riga compatta (48 px) su tutta la larghezza, con un
-  tooltip per ogni controllo. Nota: su Noctalia 5.8.0 le layer ricevono i
-  tasti solo tramite controlli focusati, e `Esc` viene scartato dal runtime
-  dei controlli prima di arrivare all'editor — l'uscita garantita è il
-  pulsante **Annulla**.
+- **Salva** per conservare il layout, oppure **Annulla** per scartarlo.
+  Anche **Esc** chiude l'editor: la superficie pixelStream dichiara
+  `onTextInput`/`onKeyEvent`, quindi diventa focusabile col click sinistro e
+  mantiene il focus — la chord `Escape` arriva così all'editor e lo chiude.
+  Limite: serve un primo click sulla superficie per darle il focus tastiera.
+  La toolbar è una singola riga compatta (**40 px**) su tutta la larghezza,
+  con un tooltip per ogni controllo; il key sink tastiera è un nodo nascosto
+  1×1 posto *fuori* dalla riga (dentro, causava il troncamento a destra dopo
+  "Annulla").
 
 ![Editor delle zone](images/editor.svg)
 

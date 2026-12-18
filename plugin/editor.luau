@@ -109,11 +109,14 @@ local layoutId = nil
 local layoutName = noctalia.tr("editor.layout_custom")
 local inputKey = 0
 local zoneCounter = 0
--- TOOLBAR_H: altezza della toolbar in flow. UNA riga da 48 px (richiesta
--- utente: nessun offset verticale, massimo spazio alle zone). I controlli
--- stanno in una riga grazie a controlSize "sm", gap/padding ridotti,
--- slider 90 px, campi 72 px e label verbose sostituite da tooltip.
-local TOOLBAR_H = 48
+-- TOOLBAR_H: altezza della toolbar in flow. UNA riga da 40 px (ridotta da
+-- 48 per avvicinare la toolbar al bordo superiore: richiesta utente "va
+-- spostata più in alto"). I controlli stanno in una riga grazie a
+-- controlSize "sm", gap/padding ridotti, slider 90 px, campi 72 px e label
+-- verbose sostituite da tooltip. Il key sink NON è più in questa riga (era
+-- la causa del troncamento a destra dopo "Cancel"): è un nodo nascosto
+-- separato, vedi render().
+local TOOLBAR_H = 40
 -- Dimensione minima di una zona (px logici): FancyZones non permette zone
 -- più piccole di 200x200. Applicata in splitFocused/moveDivider.
 local MIN_ZONE_PX = 200
@@ -160,12 +163,28 @@ local hoveredZoneId = nil
 --             editor.open); nil = pixelStream assente (fallback: solo click
 --             sulle zone, niente split alla posizione).
 --   dragState: drag del divisore in corso {startX, startY, lastX, lastY,
---             moved}. Un drag (anche con CTRL premuto) sposta il divisore;
---             un click senza movimento taglia alla posizione cliccata.
+--             moved}. Un drag (long press + movimento) sposta il divisore;
+--             un click senza movimento dipende dai modificatori (Issue 5):
+--             normale → seleziona zona, Shift+click → split alla posizione,
+--             Ctrl+click → elimina zona.
 local mousePos = nil
 local splitAxis = "h"
 local companionSocket = nil
 local dragState = nil
+-- Modificatori tastiera (Issue 5): tracciati via onKeyEvent del pixelStream.
+-- true mentre il modificatore è premuto. Funzionano solo quando il
+-- pixelStream ha il focus tastiera (dopo il primo click sulla superficie):
+-- i pointer event di Noctalia NON portano i modificatori (PointerData ha
+-- solo localX/localY/pressed/button, verificato in
+-- src/scripting/ui/pixel_stream_view.cpp del repo ufficiale).
+local shiftHeld = false
+local ctrlHeld = false
+-- Hover sul divisore (Issue 4): il puntatore è vicino al divisore attivo?
+-- In tal caso il divisore viene disegnato spesso e lampeggiante (blinkOn
+-- alternato da update()).
+local dividerHovered = false
+local blinkOn = false
+local blinkCounter = 0
 -- Usable area dell'output di riferimento ({x,y,w,h} in px logici), ricevuta
 -- dal daemon nell'evento editor.open. Serve per la conversione px↔frazione.
 local usableArea = nil
@@ -651,6 +670,24 @@ local function splitAtPoint(fx, fy)
 	splitFocused(splitAxis)
 end
 
+--- Issue 4: il puntatore è vicino al divisore attivo (splitPair)? Se sì,
+--- dividerHovered = true e render() lo disegna spesso + lampeggiante.
+--- Soglia 16 px logici per non risultare sensibile al movimento.
+local function updateDividerHover(fx, fy)
+	if not splitPair then
+		dividerHovered = false
+		return
+	end
+	local threshPx = 16
+	if splitPair.axis == "h" then
+		local divX = splitPair.boxX + splitPair.boxW * splitRatio
+		dividerHovered = math.abs(fx - divX) * usableW() <= threshPx
+	else
+		local divY = splitPair.boxY + splitPair.boxH * splitRatio
+		dividerHovered = math.abs(fy - divY) * usableH() <= threshPx
+	end
+end
+
 local _fzPointerMove = function(x, y)
 	local fx = tonumber(x)
 	local fy = tonumber(y)
@@ -682,6 +719,8 @@ local _fzPointerMove = function(x, y)
 		dragState.lastX = fx
 		dragState.lastY = fy
 	end
+	-- Hover sul divisore: evidenzialo quando il puntatore gli è vicino.
+	updateDividerHover(fx, fy)
 	render()
 end
 
@@ -703,9 +742,28 @@ local _fzPointerUp = function(x, y)
 		render()
 		return
 	end
-	-- Click semplice (senza drag): split alla posizione del puntatore.
+	-- Click (senza drag): l'azione dipende dai modificatori tenuti premuti
+	-- (Issue 5, tracciati via onKeyEvent del pixelStream):
+	--   click normale  → seleziona la zona sotto il puntatore;
+	--   Shift+click    → split alla posizione del puntatore;
+	--   Ctrl+click     → elimina la zona sotto il puntatore.
+	-- Se i modificatori non sono tracciabili (vedi header), il click
+	-- normale seleziona: lo split resta disponibile via pulsanti toolbar e
+	-- tasti s/S, l'eliminazione via pulsante ×/d.
 	if fx and fy then
-		splitAtPoint(fx, fy)
+		if ctrlHeld then
+			local idx = findZoneAt(fx, fy)
+			if idx then
+				deleteZoneAt(idx)
+			end
+		elseif shiftHeld then
+			splitAtPoint(fx, fy)
+		else
+			local idx = findZoneAt(fx, fy)
+			if idx then
+				focusZone(idx)
+			end
+		end
 	end
 end
 
@@ -721,11 +779,62 @@ local _fzPointerRightClick = function(_x, _y)
 end
 
 -- ---------------------------------------------------------------------------
--- Key sink (tastiera): l'input viene ricreato a ogni tasto (key nuova) così
--- non accumula testo e ri-cattura il focus.
+-- Tastiera via pixelStream (Issue 2 + 5)
+-- ---------------------------------------------------------------------------
+--
+-- Il pixelStream dichiara onTextInput/onKeyEvent: cliccandolo diventa
+-- focusabile e riceve i tasti (doc declarative-ui §Pixel streams →
+-- "Keyboard"). onTextInput riceve i tasti stampabili (niente Ctrl/Alt);
+-- onKeyEvent riceve tutti gli altri come chord ("Escape", "BackSpace",
+-- "Ctrl+c", ...). Questo è l'UNICO meccanismo di Noctalia 5.8.0 per
+-- ricevere Esc e i modificatori: le layer non hanno onKey globale e
+-- ui.input scarta i tasti non-stampabili.
+
+-- Forward: onKeyChar è definito più avanti (sezione Key sink); le closure
+-- qui sotto lo catturano come upvalue, quindi serve la dichiarazione.
+local onKeyChar
+
+local _fzTextInput = function(text)
+	onKeyChar(text)
+end
+
+local _fzKeyEvent = function(chord, pressed)
+	chord = tostring(chord or "")
+	local isDown = (pressed == "true" or pressed == true)
+	-- Il chord è "[Ctrl+][Alt+][Shift+][Super+]<KeyName>": il nome tasto è
+	-- l'ultimo token dopo "+". Parse così gestisce anche i modificatori multipli
+	-- (es. "Ctrl+Shift+Shift_L"). Le combo con un tasto (es. "Ctrl+c") hanno
+	-- keyName != modificatore, quindi non toccano lo stato.
+	local keyName = chord:match("([^+]+)$") or chord
+	-- Esc chiude l'editor come il pulsante Cancel (anche con modificatori).
+	if keyName == "Escape" then
+		if isDown then
+			cancel()
+		end
+		return
+	end
+	-- Tracciamento modificatori (best effort): la pressione di un modificatore
+	-- da solo arriva come chord il cui keyName è il modificatore stesso
+	-- (Control_L/R, Shift_L/R). keyChordToString (lib/core/input/key_chord.cpp)
+	-- antepone i modificatori già tenuti, quindi "Ctrl+Control_L" quando Ctrl
+	-- è premuto da solo, "Ctrl+Shift+Shift_L" se Ctrl+Shift sono tenuti.
+	if keyName == "Control_L" or keyName == "Control_R" then
+		ctrlHeld = isDown
+	elseif keyName == "Shift_L" or keyName == "Shift_R" then
+		shiftHeld = isDown
+	end
+end
+
+-- ---------------------------------------------------------------------------
+-- Key sink (tastiera): l'input hidden (vedi render()) ha key FISSA e
+-- focus=true: cattura il focus una sola volta alla creazione (doc
+-- declarative-ui §Focus: "grabs keyboard focus once, when the control is
+-- created, never on later re-renders"). Non viene più ricreato a ogni
+-- tasto: lo faceva prima, ma così rubava il focus al pixelStream dopo il
+-- primo click, impedendo a onKeyEvent di ricevere Esc/modificatori.
 -- ---------------------------------------------------------------------------
 
-local function onKeyChar(text)
+onKeyChar = function(text)
 	if type(text) ~= "string" or text == "" then
 		return
 	end
@@ -778,7 +887,7 @@ render = function()
 		height = TOOLBAR_H,
 		align = "center",
 		gap = 4,
-		padding = 4,
+		padding = 2,
 		fill = "surface_container/0.95",
 	}, {
 		ui.label({ text = STR.title, fontWeight = "bold", color = "primary" }),
@@ -861,15 +970,6 @@ render = function()
 		ui.button({ text = noctalia.tr("editor.delete"), controlSize = "sm", variant = "destructive", tooltip = STR.delete_tooltip, onClick = function() deleteFocused() end }),
 		ui.button({ text = noctalia.tr("editor.save"), controlSize = "sm", variant = "primary", tooltip = STR.save_tooltip, onClick = function() save() end }),
 		ui.button({ text = noctalia.tr("editor.cancel"), controlSize = "sm", variant = "ghost", tooltip = STR.cancel_tooltip, onClick = function() cancel() end }),
-		-- Key sink: input focusato, frame nascosto, ricreato a ogni tasto.
-		ui.input({
-			key = "keysink-" .. inputKey,
-			focus = true,
-			frameVisible = false,
-			width = 24,
-			placeholder = "",
-			onChange = function(text) onKeyChar(text) end,
-		}),
 	})
 
 	-- Zone: ogni zona è un ui.column con size esplicita e translate che
@@ -980,24 +1080,86 @@ render = function()
 			flowY = flowY + 2
 		end
 	end
+	-- Issue 4: evidenziazione del divisore in hover — quando il puntatore
+	-- (pixelStream) è vicino al divisore attivo, questo viene disegnato
+	-- spesso (4 px) e lampeggiante (opacity alternata da update()) per
+	-- indicare che tenendo premuto si trascina.
+	if dividerHovered and splitPair then
+		if splitPair.axis == "h" then
+			local divX = (splitPair.boxX + splitPair.boxW * splitRatio) * ow
+			table.insert(zoneChildren, ui.column({
+				key = "divider-hl",
+				width = 4,
+				height = areaH,
+				translateX = divX - 2,
+				translateY = -flowY,
+				fill = primary,
+				opacity = blinkOn and 1.0 or 0.35,
+			}))
+			flowY = flowY + areaH
+		else
+			local divY = (splitPair.boxY + splitPair.boxH * splitRatio) * areaH
+			table.insert(zoneChildren, ui.column({
+				key = "divider-hl",
+				width = ow,
+				height = 4,
+				translateX = 0,
+				translateY = -flowY + divY - 2,
+				fill = primary,
+				opacity = blinkOn and 1.0 or 0.35,
+			}))
+			flowY = flowY + 4
+		end
+	end
 	if companionSocket then
 		table.insert(zoneChildren, ui.pixelStream({
 			key = "mouse-surface",
 			path = companionSocket,
 			width = ow,
 			height = areaH,
+			-- Issue 3 (drift orizzontale): con fit="contain" (default) il
+			-- frame 640×360 viene letterboxato dentro il nodo e le
+			-- coordinate del puntatore sono relative al frame visualizzato
+			-- (imagePosition in pixel_stream_view.cpp: x = (localX - offset)
+			-- / imageWidth). Su ultrawide l'immagine occupava solo la parte
+			-- centrale → la linea non seguiva il puntatore verso i lati.
+			-- Con fit="stretch" il frame riempie tutto il nodo e x/y 0..1
+			-- corrispondono linearmente a 0..larghezza/altezza del layer.
+			-- I pixel sono trasparenti, la distorsione non si vede.
+			fit = "stretch",
 			translateY = -flowY,
 			onPointerMove = _fzPointerMove,
 			onPointerDown = _fzPointerDown,
 			onPointerUp = _fzPointerUp,
 			onPointerCancel = _fzPointerCancel,
 			onRightClick = _fzPointerRightClick,
+			-- Issue 2 + 5: tastiera. Dichiarando onTextInput/onKeyEvent il
+			-- pixelStream diventa focusabile col click e riceve i tasti:
+			-- Esc (chord "Escape") e i modificatori (chord "Ctrl+Control_L"
+			-- ecc.) arrivano SOLO qui, non a ui.input (che scarta i tasti
+			-- non-stampabili) e non ai pointer event (senza modificatori).
+			onTextInput = _fzTextInput,
+			onKeyEvent = _fzKeyEvent,
 		}))
 		flowY = flowY + areaH
 	end
 
 	local zonesContainer = ui.column({ flexGrow = 1, align = "start" }, zoneChildren)
-	layer.render(ui.column({ align = "start" }, { toolbar, zonesContainer }))
+	-- Key sink tastiera (Issue 1: era dentro la toolbar e causava il
+	-- troncamento a destra dopo "Cancel"). Ora è un nodo nascosto 1×1 fuori
+	-- dalla riga: key FISSA (non ricreato) così focus=true lo attiva una
+	-- sola volta alla creazione senza rubare il focus al pixelStream dopo
+	-- il primo click. frameVisible=false: nessun frame visibile.
+	local keySink = ui.input({
+		key = "keysink",
+		focus = true,
+		frameVisible = false,
+		width = 1,
+		height = 1,
+		placeholder = "",
+		onChange = function(text) onKeyChar(text) end,
+	})
+	layer.render(ui.column({ align = "start" }, { toolbar, zonesContainer, keySink }))
 end
 
 -- ---------------------------------------------------------------------------
@@ -1146,6 +1308,17 @@ end)
 Transport.start(100)
 function update()
 	Transport.onUpdate()
+	-- Issue 4: lampeggio del divisore in hover. update() gira ogni ~100 ms
+	-- (noctalia.setUpdateInterval): ogni 4 tick (~400 ms) alterna blinkOn e
+	-- ridisegna, ma solo se un divisore è in hover (niente re-render inutili).
+	if dividerHovered then
+		blinkCounter = blinkCounter + 1
+		if blinkCounter >= 4 then
+			blinkCounter = 0
+			blinkOn = not blinkOn
+			render()
+		end
+	end
 end
 
 noctalia.log("editor: entry caricata (lazy, in attesa di editor.open)")

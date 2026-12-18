@@ -47,7 +47,7 @@ Il daemon apre **una** connessione persistente a `$UMBRIEL_SOCKET` (fallback `$X
 | Percorso | `$XDG_RUNTIME_DIR/umbriel-fz-editor.sock` (override: env `UMBRIEL_FZ_EDITOR_SOCK`) |
 | Tipo | UNIX **SEQPACKET**, protocollo "Pixel streams" di Noctalia (doc v5.8.0): messaggi = sequenze di u32 little-endian; `HELLO [1, version]`, `REQUEST [2, 0]`, risposta `BUFFER [1, id, w, h]` + 1 fd memfd sigillato via SCM_RIGHTS, poi `FRAME [2, id]` |
 | Scopo | È il "companion process" richiesto dal controllo `ui.pixelStream` dell'editor (plugin_api 40): il daemon risponde a ogni REQUEST con un frame RGBA **trasparente** 640×360 (double buffer memfd, `daemon/src/daemon/companion.rs`, dipendenza `libc 0.2.191`), così il controllo è invisibile ma attivo sopra le zone |
-| Effetto | Le callback del pixelStream (`onPointerMove`/`onPointerDown`/`onPointerUp`/`onRightClick`) ricevono x,y normalizzati 0..1: linea che segue il puntatore, click che taglia alla posizione, drag dei divisori. Il payload `editor.open` include `companionSocket` con il path di questo socket |
+| Effetto | Le callback del pixelStream (`onPointerMove`/`onPointerDown`/`onPointerUp`/`onRightClick`) ricevono x,y normalizzati 0..1 sul frame (con `fit = "stretch"`: mappatura lineare su tutta la larghezza/altezza del layer, senza drift su ultrawide): linea che segue il puntatore, click sinistro = seleziona la zona, Shift+click = taglia alla posizione, Ctrl+click = elimina la zona, drag dei divisori. Il payload `editor.open` include `companionSocket` con il path di questo socket |
 
 ---
 

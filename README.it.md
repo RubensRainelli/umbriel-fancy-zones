@@ -27,12 +27,16 @@ widget nella barra, un overlay delle zone e un editor interattivo.
 - **Overlay delle zone** — un'immagine semi-trasparente del layout attivo sullo
   schermo; clicca una zona per agganciarvici.
 - **Editor visuale** — interazioni mouse stile FancyZones: una linea segue il
-  puntatore, il click sinistro taglia alla posizione cliccata, il click
-  destro commuta l'asse di split, si trascinano i divisori per ridimensionare
-  le zone; più le scorciatoie da tastiera (split `s`/`Shift+S`, merge `m`,
-  delete `d` o il pulsante **×** sulla zona — le zone rimanenti si ri-tesellano
-  a griglia senza buchi); digita le dimensioni in `%` o `px` con la
-  dimensione reale in pixel mostrata in tempo reale mentre digiti.
+  puntatore, il click sinistro normale seleziona la zona sotto il puntatore,
+  Shift+click sinistro taglia alla posizione cliccata, Ctrl+click sinistro
+  elimina la zona sotto il puntatore, si trascinano i divisori per
+  ridimensionare le zone (il divisore attivo si ispessisce e lampeggia quando
+  il puntatore gli è vicino); più le scorciatoie da tastiera (split
+  `s`/`Shift+S`, merge `m`, delete `d` o il pulsante **×** sulla zona — le
+  zone rimanenti si ri-tesellano a griglia senza buchi); digita le dimensioni
+  in `%` o `px` con la dimensione reale in pixel mostrata in tempo reale
+  mentre digiti. `Esc` chiude l'editor (dopo il primo click che dà alla
+  superficie il focus tastiera).
 - **Widget nella barra** — un'icona `layout` nella barra di Noctalia apre il
   pannello di controllo (layout del workspace, preset di default, modalità
   workspace, editor).
@@ -81,10 +85,10 @@ Verifica che tutto funzioni: `fzctl ping` deve rispondere `pong` in meno di
 - **Editor delle zone** — premi `Mod+Shift+E` per creare un layout
   personalizzato: dividi (`s` / `Shift+S`), unisci (`m`), elimina (`d` o il
   pulsante **×** sulla zona, con ri-tesellazione automatica), trascina i
-  divisori, digita le dimensioni in `%` o `px`, poi salva o annulla. Il mouse
-  funziona come FancyZones: click per dividere alla posizione del puntatore,
-  click destro per commutare l'asse di split, drag dei divisori per
-  ridimensionare. La toolbar è una singola riga compatta.
+  divisori, digita le dimensioni in `%` o `px`, poi salva o annulla. Mouse:
+  click normale seleziona la zona sotto il puntatore, Shift+click taglia alla
+  posizione del puntatore, Ctrl+click la elimina, drag dei divisori per
+  ridimensionare. La toolbar è una singola riga compatta (40 px).
 - **Hotkey** — `Mod+Shift+1`…`4` aggancia alle zone 1–4, `Mod+Shift+B`
   aggancia al bounding box, `Mod+Page_Up`/`Down` passano tra le zone,
   `Mod+Shift+[`/`]` cambiano layout. Tutte le chord sono configurabili.

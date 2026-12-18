@@ -1020,10 +1020,6 @@ render = function()
 		gap = 4,
 		padding = 2,
 		fill = "surface_container/0.95",
-		-- Issue 2 (z-order): la toolbar è l'ULTIMO figlio della column
-		-- (renderizzata dopo il pixelStream → sopra di esso), ma in flow
-		-- starebbe in fondo: translateY la riporta a y=0 (vedi layer.render).
-		translateY = -(usableH() - TOOLBAR_H),
 	}, {
 		ui.label({ text = STR.title, fontWeight = "bold", color = "primary" }),
 		ui.button({ text = noctalia.tr("editor.split_h"), controlSize = "sm", tooltip = STR.split_h_tooltip, onClick = function() splitFocused("h") end }),
@@ -1307,15 +1303,11 @@ render = function()
 		placeholder = "",
 		onChange = function(text) onKeyChar(text) end,
 	})
-	-- Issue 2 (z-order): in Noctalia gli ultimi nodi renderizzati sono SOPRA.
-	-- Prima la toolbar era il primo figlio → SOTTO il pixelStream (che
-	-- intercetta i pointer event): i click sui bottoni non funzionavano.
-	-- Ora la toolbar è l'ULTIMO figlio (z-order sopra il pixelStream) e con
-	-- translateY torna in cima al flow: zonesContainer (flexGrow=1) occupa
-	-- oh - 1 - TOOLBAR_H, keySink 1 px, quindi la toolbar sta in flow a
-	-- y = oh - TOOLBAR_H; il translateY nel costruttore della row
-	-- (translateY = -(usableH() - TOOLBAR_H)) la riporta a y=0.
-	layer.render(ui.column({ align = "start" }, { zonesContainer, keySink, toolbar }))
+	-- FIX toolbar invisibile: la toolbar è il PRIMO figlio in flow (nessun
+	-- translateY, posizione naturale y=0). zonesContainer (flexGrow=1) e il
+	-- pixelStream che contiene partono quindi SOTTO la toolbar (y=TOOLBAR_H):
+	-- il pixelStream non la copre più e i click sui bottoni funzionano.
+	layer.render(ui.column({ align = "start" }, { toolbar, zonesContainer, keySink }))
 end
 
 -- ---------------------------------------------------------------------------

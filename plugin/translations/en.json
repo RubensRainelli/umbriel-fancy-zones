@@ -50,6 +50,7 @@
 	"panel.global_binding_tooltip": "Global binding: applies to all workspaces",
 	"panel.workspace_mode_title": "Workspace mode",
 	"panel.visual_editor": "Visual editor",
+	"panel.visual_editor_tooltip": "Open the visual zone editor",
 	"panel.refresh": "Refresh",
 	"panel.refresh_tooltip": "Re-reads layouts and status from the daemon",
 	"panel.settings": "Settings",

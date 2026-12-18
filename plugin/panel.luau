@@ -324,7 +324,11 @@ render = function()
 
 	-- (d) Footer: nuovo layout (solo se il layout attivo NON è personale),
 	-- editor visuale, aggiornamento, impostazioni.
-	table.insert(children, ui.separator({}))
+	-- Il footer è UN NODO FRATELLO dello scroll (non un figlio suo): così
+	-- resta SEMPRE visibile in fondo al pannello. Prima era dentro lo
+	-- scroll: con 10 layout il contenuto (~750 px) superava max_height
+	-- (680 px) e il footer finiva sotto il fold, invisibile se lo scroll
+	-- non veniva usato (issue utente: "i nuovi pulsanti non si vedono").
 	local footerButtons = {}
 	if not activeIsCustom() then
 		-- Issue 1: "nuovo layout" → editor.open SENZA layoutId = modalità
@@ -338,12 +342,24 @@ render = function()
 			onClick = function() openEditor(nil) end,
 		}))
 	end
-	table.insert(footerButtons, ui.button({ text = noctalia.tr("panel.visual_editor"), glyph = "layout-grid", onClick = function() openEditor() end }))
-	table.insert(footerButtons, ui.button({ text = noctalia.tr("panel.refresh"), glyph = "refresh", variant = "ghost", tooltip = noctalia.tr("panel.refresh_tooltip"), onClick = function() requestLayouts(); requestStatus() end }))
-	table.insert(footerButtons, ui.button({ text = noctalia.tr("panel.settings"), glyph = "settings", variant = "ghost", tooltip = noctalia.tr("panel.settings_tooltip"), onClick = function() noctalia.openSettings() end }))
-	table.insert(children, ui.row({ gap = 6 }, footerButtons))
+	table.insert(footerButtons, ui.button({ text = noctalia.tr("panel.visual_editor"), glyph = "layout-grid", tooltip = noctalia.tr("panel.visual_editor_tooltip"), onClick = function() openEditor() end }))
+	-- Aggiorna/Impostazioni: solo glyph per stare in 420 px di larghezza
+	-- (con il testo il footer sforava e i pulsanti a destra venivano clippati).
+	table.insert(footerButtons, ui.button({ glyph = "refresh", variant = "ghost", tooltip = noctalia.tr("panel.refresh_tooltip"), onClick = function() requestLayouts(); requestStatus() end }))
+	table.insert(footerButtons, ui.button({ glyph = "settings", variant = "ghost", tooltip = noctalia.tr("panel.settings_tooltip"), onClick = function() noctalia.openSettings() end }))
+	local footer = ui.row({ gap = 6, padding = 12 }, footerButtons)
 
-	panel.render(ui.scroll({ gap = 10, padding = 12 }, children))
+	if layouts == nil then
+		panel.render(ui.scroll({ gap = 10, padding = 12 }, children))
+		return
+	end
+
+	-- Root = colonna: [scroll (flexGrow=1), footer fisso]. Il footer non
+	-- scrolla con il contenuto: è sempre raggiungibile.
+	panel.render(ui.column({ gap = 0 }, {
+		ui.scroll({ gap = 10, padding = 12, flexGrow = 1 }, children),
+		footer,
+	}))
 end
 
 -- ---------------------------------------------------------------------------

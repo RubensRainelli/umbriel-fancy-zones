@@ -89,8 +89,7 @@ Verify everything works: `fzctl ping` should answer `pong` in under 100 ms.
   the layout name in the toolbar, then save or cancel. Mouse: normal click
   selects the zone under the pointer, Shift+click splits at the pointer
   position, Ctrl+click deletes it, drag dividers to resize. The toolbar is a
-  single compact row (40 px), rendered above the pixelStream so its buttons
-  stay clickable while editing.
+  single compact row (40 px), the **first child** of the editor column: the pixelStream sits below it, so the toolbar stays visible and clickable while editing.
 - **Hotkeys** — `Mod+Shift+1`…`4` snap to zones 1–4, `Mod+Shift+B` snaps to a
   bounding box, `Mod+Page_Up`/`Down` cycle zones, `Mod+Shift+[`/`]` switch
   layouts. All chords are configurable.

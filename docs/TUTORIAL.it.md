@@ -51,8 +51,9 @@ apre l'editor in modalità nuovo layout; è nascosto quando il layout attivo è
 già personale (`source == "custom"`). Il right-click su un layout
 personalizzato apre un menu contestuale con il nome, **Modifica** e
 **Elimina** disabilitato (il daemon non espone un comando di eliminazione).
-Il pannello scorre (scroll), quindi tutti i controlli — incluso il bottone
-**Editor visuale** — sono sempre raggiungibili anche su schermi bassi.
+La lista dei layout scorre (scroll), ma il footer è un nodo fratello dello
+scroll (non dentro di esso), quindi i suoi bottoni restano fissi in fondo e
+sono sempre visibili anche con molti layout.
 
 ![Widget e pannello](images/widget-panel.svg)
 
@@ -107,9 +108,10 @@ un layout personalizzato:
   mantiene il focus — la chord `Escape` arriva così all'editor e lo chiude.
   Limite: serve un primo click sulla superficie per darle il focus tastiera.
   La toolbar è una singola riga compatta (**40 px**) su tutta la larghezza,
-  con un tooltip per ogni controllo. È renderizzata come **ultimo figlio**,
-  sopra il pixelStream (z-order), così i suoi bottoni restano cliccabili
-  mentre si edita, e `translateY` la tiene agganciata in alto. Il key sink
+  con un tooltip per ogni controllo. È il **primo figlio** della column dell'editor (senza `translateY`): il
+  pixelStream sta dentro il container delle zone sotto di lei (parte da
+  `y = TOOLBAR_H`), quindi non la copre e i suoi bottoni restano visibili e
+  cliccabili mentre si edita. Il key sink
   tastiera è un nodo nascosto 1×1 posto *fuori* dalla riga (dentro, causava
   il troncamento a destra dopo "Annulla").
 

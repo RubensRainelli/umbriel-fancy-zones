@@ -44,8 +44,9 @@ editor in new-layout mode; it is hidden when the active layout is already a
 custom one (`source == "custom"`). Right-clicking a custom layout opens a
 context menu with its name, **Modifica** (edit it) and a disabled **Elimina**
 entry (the daemon does not expose a delete command).
-The panel scrolls, so every control — including the **Editor visuale** button —
-is always reachable even on short screens.
+The layout list scrolls, but the footer is a sibling of the scroll (not inside
+it), so its buttons stay fixed at the bottom and are always visible even with
+many layouts.
 
 ![Widget and panel](images/widget-panel.svg)
 
@@ -98,9 +99,10 @@ custom layout:
   toolbar is a single compact row (**40 px**) spanning the full width, with
   a tooltip on every control. After **Cancel** there is a text field for the
   layout **name**: the typed name is included in the `editor.save` payload.
-  The toolbar is rendered as the **last child**, above the pixelStream
-  (z-order), so its buttons stay clickable while you edit, and `translateY`
-  keeps it pinned to the top. The keyboard key sink is a hidden 1×1 node
+  The toolbar is the **first child** of the editor column (no `translateY`):
+  the pixelStream sits inside the zones container below it (starting at
+  `y = TOOLBAR_H`), so it never covers the toolbar and its buttons stay
+  visible and clickable while you edit. The keyboard key sink is a hidden 1×1 node
   placed *outside* the row (inside it, it caused truncation on the right
   after "Cancel").
 

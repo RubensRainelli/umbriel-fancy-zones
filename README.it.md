@@ -97,8 +97,7 @@ Verifica che tutto funzioni: `fzctl ping` deve rispondere `pong` in meno di
   normale seleziona la zona sotto il puntatore, Shift+click taglia alla
   posizione del puntatore, Ctrl+click la elimina, drag dei divisori per
   ridimensionare. La toolbar è una singola riga compatta (40 px),
-  renderizzata sopra il pixelStream così i suoi bottoni restano cliccabili
-  mentre si edita.
+  ed è il **primo figlio** della column dell'editor: il pixelStream sta sotto di lei, così la toolbar resta visibile e cliccabile mentre si edita.
 - **Hotkey** — `Mod+Shift+1`…`4` aggancia alle zone 1–4, `Mod+Shift+B`
   aggancia al bounding box, `Mod+Page_Up`/`Down` passano tra le zone,
   `Mod+Shift+[`/`]` cambiano layout. Tutte le chord sono configurabili.

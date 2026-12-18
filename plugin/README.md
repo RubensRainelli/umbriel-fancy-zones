@@ -31,7 +31,7 @@ supporto fino a 63) su **Umbriel 1.1.0** (Arch/CachyOS).
 | `plugin.toml` | Manifest: 2 entry `[[layer]]` (`overlay`, `editor`, entrambe lazy) + 1 entry `[[service]]` (`bridge`, sempre viva) + 1 entry `[[widget]]` (`zones`) + 1 entry `[[panel]]` (`zones-panel`) + schema `[[setting]]` |
 | `bridge.luau` | Service persistente: riceve gli eventi push del daemon, mostra/nasconde le layer, inoltra i payload via `noctalia.state`, debounce OSD `layout.changed`, polling fallback della mailbox |
 | `overlay.luau` | Layer overlay: disegna le zone (px logici) con `layer.render(ui.*)`, theming live via `noctalia.getColor`, click→snap in modalità editor |
-| `editor.luau` | Layer editor interattivo: interazioni mouse stile FancyZones via `ui.pixelStream` (linea che segue il puntatore, click sinistro = seleziona zona, Shift+click = taglia, Ctrl+click = elimina, drag divisori con posizionamento assoluto), split/merge, key sink tastiera (nodo nascosto 1×1 fuori dalla toolbar), toolbar come ultimo figlio (z-order sopra il pixelStream) con campo `ui.input` per il nome del layout (incluso in `editor.save`), salva/cancella il layout |
+| `editor.luau` | Layer editor interattivo: interazioni mouse stile FancyZones via `ui.pixelStream` (linea che segue il puntatore, click sinistro = seleziona zona, Shift+click = taglia, Ctrl+click = elimina, drag divisori con posizionamento assoluto), split/merge, key sink tastiera (nodo nascosto 1×1 fuori dalla toolbar), toolbar come primo figlio della column (il pixelStream sta sotto, non la copre) con campo `ui.input` per il nome del layout (incluso in `editor.save`), salva/cancella il layout |
 | `widget.luau` | Widget bar: glyph statica `layout` (Tabler), al click apre il pannello `zones-panel` con `noctalia.togglePanel` |
 | `panel.luau` | Pannello di controllo: layout del workspace attuale, preset di default, modalità workspace (`noctalia.umbriel.action`), editor visuale; bottone **Nuovo layout** nel footer (nascosto se il layout attivo è già `custom`) e right-click su layout personalizzato → menu contestuale (Modifica; Elimina disabilitato) |
 | `transport.luau` | Modulo condiviso: trasporto plugin→daemon tramite **mailbox su file** (vedi sotto) |
@@ -208,6 +208,12 @@ Il pannello rilegge `layout.list` + `status` dal daemon a ogni apertura
 (cache effimera, mai fonte di verità); i pulsanti layout mostrano `selected`
 solo in feedback visivo dello stato attivo riportato dal daemon.
 
+Il footer (bottoni **Nuovo layout**, **Editor visuale**, refresh e settings) è
+un nodo fratello dello scroll in una column root
+(`{ ui.scroll({flexGrow=1}, children), footer }`), quindi resta sempre visibile
+in fondo al pannello anche con molti layout; i bottoni refresh/settings sono
+solo glyph (senza testo) per stare in 420 px di larghezza.
+
 **Impostazioni** (`[[setting]] osd_on_layout_change`, bool, default `true`):
 fa esistere la voce impostazioni del plugin (Settings → Plugins, ingranaggio
 sulla riga del plugin; il pulsante "Impostazioni" del pannello usa
@@ -306,9 +312,10 @@ layout. Le etichette sono chiavi di traduzione in `translations/*.json`
   (UNA riga compatta da 40 px: gap 4, padding 2, slider 90 px, campi W/H
   72 px, tutti i controlli `controlSize="sm"`, etichette verbose sostituite
   da tooltip; il key sink tastiera è un nodo nascosto 1×1 fuori dalla riga)
-  è l'**ultimo figlio** renderizzato (z-order sopra il pixelStream, così i
-  bottoni restano cliccabili mentre si edita) e usa `translateY =
-  -(usableH() - TOOLBAR_H)` per restare agganciata in alto; occupa comunque
+  è il **primo figlio** della column dell'editor (`layer.render(ui.column(...),
+  { toolbar, zonesContainer, keySink })`, senza `translateY`): il pixelStream
+  sta dentro `zonesContainer` (secondo figlio) e parte da `y = TOOLBAR_H`,
+  quindi non copre la toolbar, che resta visibile e cliccabile; occupa comunque
   i primi 40 px in flow su tutta la larghezza, quindi la preview ha un
   offset di 40 px rispetto alla posizione reale a schermo (le geometrie
   definitive sono calcolate dal daemon).

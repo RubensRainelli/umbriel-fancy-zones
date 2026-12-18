@@ -26,9 +26,11 @@ widget nella barra, un overlay delle zone e un editor interattivo.
   successiva con `Mod+Page_Up` / `Mod+Page_Down`.
 - **Overlay delle zone** — un'immagine semi-trasparente del layout attivo sullo
   schermo; clicca una zona per agganciarvici.
-- **Editor visuale** — dividi, unisci, elimina e ridimensiona le zone; digita
-  le dimensioni in `%` o `px` con la dimensione reale in pixel mostrata in
-  tempo reale mentre digiti.
+- **Editor visuale** — dividi, unisci, elimina e ridimensiona le zone;
+  elimina una zona con il tasto `d` o il suo pulsante **×** (le zone
+  rimanenti si ri-tesellano a griglia senza buchi); digita le dimensioni in
+  `%` o `px` con la dimensione reale in pixel mostrata in tempo reale mentre
+  digiti.
 - **Widget nella barra** — un'icona `layout` nella barra di Noctalia apre il
   pannello di controllo (layout del workspace, preset di default, modalità
   workspace, editor).
@@ -75,9 +77,10 @@ Verifica che tutto funzioni: `fzctl ping` deve rispondere `pong` in meno di
   ![Overlay delle zone](docs/images/overlay-zones.svg)
 
 - **Editor delle zone** — premi `Mod+Shift+E` per creare un layout
-  personalizzato: dividi (`s` / `Shift+S`), unisci (`m`), elimina (`d`),
-  trascina i divisori, digita le dimensioni in `%` o `px`, poi salva o
-  annulla.
+  personalizzato: dividi (`s` / `Shift+S`), unisci (`m`), elimina (`d` o il
+  pulsante **×** sulla zona, con ri-tesellazione automatica), trascina i
+  divisori, digita le dimensioni in `%` o `px`, poi salva o annulla. La
+  toolbar occupa due righe così tutti i controlli sono visibili.
 - **Hotkey** — `Mod+Shift+1`…`4` aggancia alle zone 1–4, `Mod+Shift+B`
   aggancia al bounding box, `Mod+Page_Up`/`Down` passano tra le zone,
   `Mod+Shift+[`/`]` cambiano layout. Tutte le chord sono configurabili.

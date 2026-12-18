@@ -56,5 +56,12 @@
 	"widget.tooltip": "Umbriel FancyZones — click: layout, modalità workspace, editor",
 	"bridge.unknown_error": "errore sconosciuto",
 	"transport.invalid_response": "risposta non valida",
-	"transport.timeout": "timeout del daemon"
+	"transport.timeout": "timeout del daemon",
+	"editor.split_h_tooltip": "Divide la zona focus in due metà sinistra/destra (s)",
+	"editor.split_v_tooltip": "Dividi la zona focus in due metà alta/bassa (S)",
+	"editor.merge_tooltip": "Unisci la zona focus col suo sibling di split (m)",
+	"editor.delete_tooltip": "Elimina la zona focus (d); le zone rimanenti si ricompongono riempiendo lo spazio",
+	"editor.save_tooltip": "Salva il layout e lo applica alla finestra focus",
+	"editor.cancel_tooltip": "Chiude l'editor senza salvare",
+	"editor.zone_delete_tooltip": "Elimina questa zona (le zone rimanenti si ricompongono riempiendo lo spazio)"
 }

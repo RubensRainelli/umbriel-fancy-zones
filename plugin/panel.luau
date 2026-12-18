@@ -47,6 +47,10 @@
 --   * noctalia.openSettings() — runtime-api doc, richiede plugin_api = 15.
 --   * noctalia.notifyError(title, body) — API base.
 --   * onOpen(context) — entries doc, lifecycle dei panel.
+--   * ui.scroll — declarative-ui doc: contenitore scrollabile verticale;
+--     necessario perché con 11 layout il contenuto (~750 px) supera
+--     max_height = 680 del pannello e il footer (bottone editor) veniva
+--     ritagliato fuori dallo schermo.
 -- Glyph usate (Tabler, verificate in /usr/share/noctalia/assets/fonts/
 -- tabler.json): layout, x, layout-grid, refresh, settings.
 
@@ -188,7 +192,7 @@ render = function()
 
 	if layouts == nil then
 		table.insert(children, ui.label({ text = noctalia.tr("panel.loading_layouts"), color = "on_surface_variant", fontSize = 12 }))
-		panel.render(ui.column({ gap = 10, padding = 12 }, children))
+		panel.render(ui.scroll({ gap = 10, padding = 12 }, children))
 		return
 	end
 
@@ -270,21 +274,7 @@ render = function()
 		ui.button({ text = noctalia.tr("panel.settings"), glyph = "settings", variant = "ghost", tooltip = noctalia.tr("panel.settings_tooltip"), onClick = function() noctalia.openSettings() end }),
 	}))
 
-	panel.render(ui.column({ gap = 10, padding = 12 }, children))
-end
-
--- ---------------------------------------------------------------------------
--- Lifecycle
--- ---------------------------------------------------------------------------
-
-function onOpen(_context)
-	-- Cache effimera azzerata: si rilegge tutto dal daemon.
-	layouts = nil
-	status = nil
-	lastError = nil
-	render() -- stato di caricamento
-	requestLayouts()
-	requestStatus()
+	panel.render(ui.scroll({ gap = 10, padding = 12 }, children))
 end
 
 -- ---------------------------------------------------------------------------

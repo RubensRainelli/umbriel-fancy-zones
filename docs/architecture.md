@@ -87,7 +87,7 @@ Versione ASCII:
 ### 3.3 Plugin Noctalia `umbriel-fz/zones` (Luau)
 **Fa:**
 - `overlay`: layer-shell full-screen per-output che disegna le zone (theming via `noctalia.getColor(role)`), in modalità display (`click_through=true`) o editor (`click_through=false`).
-- `editor`: surface interattiva per split (`S`/`Shift+S`), divisori con frecce, merge/eliminazione (`Delete`), mouse e tastiera.
+- `editor`: surface interattiva per split (`S`/`Shift+S`), divisori con slider e pulsanti −/+, merge/eliminazione (tasto `d` o pulsante "×" su ogni zona, con reflow a griglia senza buchi), mouse e tastiera.
 - Invia al daemon le richieste con stato (snap da click su zona, salvataggio editor, cambio layout) e riceve gli eventi push (vedi `docs/ipc-protocol.md`).
 - Usa `noctalia.umbriel.action()` **solo** per azioni stateless di garanzia (es. `workspace-set-layout stacking` prima di uno snap su workspace tiled) o come fallback se il daemon non è raggiungibile.
 
@@ -120,7 +120,7 @@ Keybind → `spawn fzctl cycle-next` / `cycle-prev`. Il daemon mantiene per ogni
 `fzctl layout next|prev|apply <id>` → il daemon aggiorna il binding (output, workspace)→layout, persiste `applied-layouts.json`, e pusha `layout.changed {layoutId, layoutName, output}` al plugin. Il plugin mostra l'indicatore con `noctalia.osd.show` o `noctalia.notify`, con **debounce 300 ms** (cambi rapidi → mostra solo l'ultimo).
 
 ### (e) Editor zone
-`fzctl editor open [--layout <id>]` → push `editor.open` al plugin → la entry `editor` mostra la surface interattiva (`click_through=false`, `keyboard="on_demand"`). L'utente splitta (`S`/`Shift+S`), sposta divisori (frecce), merge/elimina (`Delete`). Al salvataggio il plugin invia `{"cmd":"editor.save","layout":{...}}`; il daemon valida contro `schemas/custom-layouts.json`, persiste, applica il nuovo layout alla finestra focus e chiude l'editor. `editor.cancel` scarta.
+`fzctl editor open [--layout <id>]` → push `editor.open` al plugin → la entry `editor` mostra la surface interattiva (`click_through=false`, `keyboard="on_demand"`). L'utente splitta (`S`/`Shift+S`), sposta divisori (slider e pulsanti −/+), merge/elimina (tasto `d` o pulsante "×" sulla zona; le zone rimanenti si ri-tesellano a griglia senza buchi). Al salvataggio il plugin invia `{"cmd":"editor.save","layout":{...}}`; il daemon valida contro `schemas/custom-layouts.json`, persiste, applica il nuovo layout alla finestra focus e chiude l'editor. `editor.cancel` scarta.
 
 ### (f) Regole per app_id
 Su ogni snapshot `windows`/`focused-window`, il daemon confronta `app_id` con le entry di `app-zone-history.json` marcate `autoApply=true`: applica il layout/zona salvato (snap automatico) e, se previsto, sposta la finestra sul workspace indicato (`window-move-to-workspace <name>`). Esempio: Vivaldi (`vivaldi-stable`) → layout `grid-2x2`, zona `1`, workspace `rec`. Le regole si gestiscono con `fzctl rules set/remove`.

@@ -56,5 +56,12 @@
 	"widget.tooltip": "Umbriel FancyZones — click: layout, workspace mode, editor",
 	"bridge.unknown_error": "unknown error",
 	"transport.invalid_response": "invalid response",
-	"transport.timeout": "daemon timeout"
+	"transport.timeout": "daemon timeout",
+	"editor.split_h_tooltip": "Split the focused zone into left/right halves (s)",
+	"editor.split_v_tooltip": "Split the focused zone into top/bottom halves (S)",
+	"editor.merge_tooltip": "Merge the focused zone with its split sibling (m)",
+	"editor.delete_tooltip": "Delete the focused zone (d); remaining zones reflow to fill the space",
+	"editor.save_tooltip": "Save the layout and apply it to the focused window",
+	"editor.cancel_tooltip": "Close the editor without saving",
+	"editor.zone_delete_tooltip": "Delete this zone (remaining zones reflow to fill the space)"
 }

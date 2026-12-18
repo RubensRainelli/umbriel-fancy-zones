@@ -24,16 +24,23 @@
 --
 -- LIMITI NOTI E WORKAROUND (documentati anche in README.md):
 --
--- 1) TASTIERA: le [[layer]] di Noctalia 5.8.0 NON ricevono onKey (solo i
---    [[panel]] con capture_keys). Workaround: un ui.input "key sink" nella
---    toolbar, focusato, cattura i tasti stampabili:
+-- 1) TASTIERA: le [[layer]] di Noctalia 5.8.0 ricevono i tasti SOLO tramite
+--    i controlli focusati: non esiste onKey globale per le layer (è solo dei
+--    [[panel]] con capture_keys — tabella lifecycle della doc entries).
+--    Workaround: un ui.input "key sink" focusato nella toolbar cattura i
+--    tasti stampabili:
 --      s    → split orizzontale (zona focus in due, sinistra/destra)
 --      S    → split verticale   (zona focus in due, alto/basso; Shift+s)
---      d    → elimina la zona focus
+--      d    → elimina la zona focus (con reflow: niente buchi)
 --      m    → unisce la zona focus col suo sibling di split
 --    Ad ogni tasto l'input viene ricreato vuoto (key nuova) così non accumula
 --    testo e ri-cattura il focus; i click sulle zone ricreato l'input per
 --    non perdere il focus tastiera.
+--    ESC: non è un tasto stampabile (utf32=0) e il runtime dei controlli lo
+--    scarta prima del key sink (lib/ui/controls/input.cpp: "Ignore non-text
+--    keys that aren't handled below"). Qui è gestito in modo difensivo se
+--    arriva come carattere \27; se il runtime non lo consegna, l'uscita resta
+--    il pulsante Cancel (limite di piattaforma, non del plugin).
 --
 -- 2) FRECCE: i tasti freccia non sono stampabili, quindi non arrivano al key
 --    sink. Il drag del divisore è disponibile via ui.slider (mouse) e via
@@ -70,9 +77,12 @@
 --   NON FATTIBILE (limiti delle layer, motivati):
 --     * Click sinistro alla posizione del click per aggiungere un divisore:
 --       onClick delle layer NON fornisce coordinate (solo il nodo cliccato).
---     * Click destro per eliminare un divisore: onRightClick esiste solo su
---       ui.button, non su ui.column/row/box (dove stanno le zone). Il merge
---       resta via pulsante "Merge" / tasto m.
+--     * Click destro sul corpo di una zona: onRightClick esiste SOLO su
+--       ui.button (doc: https://docs.noctalia.dev/noctalia/v5.8.0/plugins/
+--       development/declarative-ui/), non su ui.column/row/box (dove stanno
+--       le zone). Alternativa implementata: ogni zona ha un piccolo pulsante
+--       "×" (ui.button, quindi onClick/onRightClick funzionano) che la
+--       elimina con reflow. Il merge resta via pulsante "Merge" / tasto m.
 --     * Alt per cambiare modalità H/V e Shift+drag: i modificatori non sono
 --       tasti stampabili, quindi non arrivano al key sink (le layer non hanno
 --       onKey; solo i panel con capture_keys).
@@ -97,14 +107,12 @@ local layoutId = nil
 local layoutName = noctalia.tr("editor.layout_custom")
 local inputKey = 0
 local zoneCounter = 0
--- TOOLBAR_H: altezza della toolbar in flow. Ridotta a 48 (da 56) con
--- controlSize="sm" sui controlli: la toolbar era un flusso che occupava i
--- primi 56 px del layer full-screen, coprendo la barra Noctalia (34 px) +
--- 22 px di usable area e rendendo "irraggiungibile" la fascia superiore.
--- Con 48 px si mangia meno canvas; in più la layer ora coincide con la
--- usable area (vedi applyUsableAreaMargins), quindi la toolbar resta sotto
--- la barra e le zone partono comunque sotto la toolbar.
-local TOOLBAR_H = 48
+-- TOOLBAR_H: altezza della toolbar in flow. Due righe da 48 px (totale 96):
+-- una sola riga orizzontale overflowava e tagliava i controlli a destra
+-- (campi W/H quasi invisibili). Ora riga 1 = struttura (titolo, split,
+-- divisore, unità, info focus), riga 2 = dimensioni + azioni + key sink.
+-- Tutti i controlli sono visibili a qualsiasi larghezza dello schermo.
+local TOOLBAR_H = 96
 -- Dimensione minima di una zona (px logici): FancyZones non permette zone
 -- più piccole di 200x200. Applicata in splitFocused/moveDivider.
 local MIN_ZONE_PX = 200
@@ -123,6 +131,13 @@ local STR = {
 	apply = noctalia.tr("editor.apply"),
 	apply_tooltip = noctalia.tr("editor.apply_tooltip"),
 	unit_tooltip = noctalia.tr("editor.unit_tooltip"),
+	split_h_tooltip = noctalia.tr("editor.split_h_tooltip"),
+	split_v_tooltip = noctalia.tr("editor.split_v_tooltip"),
+	merge_tooltip = noctalia.tr("editor.merge_tooltip"),
+	delete_tooltip = noctalia.tr("editor.delete_tooltip"),
+	save_tooltip = noctalia.tr("editor.save_tooltip"),
+	cancel_tooltip = noctalia.tr("editor.cancel_tooltip"),
+	zone_delete_tooltip = noctalia.tr("editor.zone_delete_tooltip"),
 	focus_px = noctalia.tr("editor.focus_prefix"),
 	px_suffix = noctalia.tr("editor.px_suffix"),
 	invalid_dim = noctalia.tr("editor.invalid_dim"),
@@ -427,22 +442,68 @@ local function mergeFocused()
 	render()
 end
 
-local function deleteFocused()
+--- Reflow dopo una cancellazione: le zone rimanenti vengono ri-tesellate a
+--- griglia (rows = ceil(sqrt(n)), ogni riga tesa su tutta la larghezza) così
+--- non resta mai un'area senza zone (niente "buchi" dopo un delete).
+local function reflowZones()
+	local n = #zones
+	if n == 0 then
+		return
+	end
+	-- Griglia: con 1-2 zone una sola riga (affiancate, come si aspetta dopo
+	-- la cancellazione di una zona centrale); altrimenti rows = ceil(sqrt(n)).
+	local rows
+	if n <= 2 then
+		rows = 1
+	else
+		rows = math.ceil(math.sqrt(n))
+	end
+	local cols = math.ceil(n / rows)
+	local idx = 1
+	for r = 0, rows - 1 do
+		local inRow = math.min(cols, n - r * cols)
+		if inRow > 0 then
+			local y = r / rows
+			local h = 1 / rows
+			for c = 0, inRow - 1 do
+				local z = zones[idx]
+				if z then
+					z.x = c / inRow
+					z.y = y
+					z.w = 1 / inRow
+					z.h = h
+				end
+				idx = idx + 1
+			end
+		end
+	end
+end
+
+--- Elimina la zona all'indice i (1-based) e ricompone le rimanenti (reflow).
+--- Usata sia dal pulsante Delete/tasto d (deleteFocused) sia dal pulsante "×"
+--- dentro ogni zona (click mouse diretto).
+local function deleteZoneAt(i)
 	if #zones <= 1 then
 		noctalia.notify("Umbriel FancyZones", noctalia.tr("editor.cannot_delete_last_zone"))
 		return
 	end
-	table.remove(zones, focusedIndex)
-	if splitPair then
-		local ai = findZoneIndex(splitPair.aId)
-		local bi = findZoneIndex(splitPair.bId)
-		if not ai or not bi then
-			splitPair = nil
-		end
+	if i < 1 or i > #zones then
+		return
 	end
-	focusedIndex = math.min(focusedIndex, #zones)
+	table.remove(zones, i)
+	-- Il reflow cambia la geometria di tutte le zone: una coppia di split
+	-- non ha più senso (il divisore non corrisponde più a nessun confine).
+	splitPair = nil
+	reflowZones()
+	if focusedIndex > #zones then
+		focusedIndex = #zones
+	end
 	inputKey = inputKey + 1
 	render()
+end
+
+local function deleteFocused()
+	deleteZoneAt(focusedIndex)
 end
 
 --- Applica alle dimensioni della zona focus i testi digitati nei campi
@@ -537,6 +598,14 @@ local function onKeyChar(text)
 	if type(text) ~= "string" or text == "" then
 		return
 	end
+	-- Esc difensivo: se il runtime consegna ESC come carattere (\27), esce
+	-- dall'editor come il pulsante Cancel. (Nota: su Noctalia 5.8.0 le layer
+	-- non hanno onKey globale e il key sink riceve solo tasti stampabili,
+	-- quindi nella pratica Esc può non arrivare mai: vedi header.)
+	if text:find("\27", 1, true) then
+		cancel()
+		return
+	end
 	local ch = text:sub(-1)
 	if ch == "s" then
 		splitFocused("h")
@@ -570,16 +639,18 @@ render = function()
 	-- Dimensione della zona focus nell'unità attiva, per il display in px.
 	local focusedPx = focused and (zoneDimInUnit(focused, "w") .. "×" .. zoneDimInUnit(focused, "h") .. (unitMode == "px" and STR.px_suffix or "%")) or "—"
 
-	local toolbar = ui.row({
-		height = TOOLBAR_H,
+	-- Toolbar: DUE righe (una sola riga overflowava e tagliava i controlli a
+	-- destra). Riga 1 = struttura: titolo, split, divisore, unità, info focus.
+	local toolbarRow1 = ui.row({
+		height = 48,
 		align = "center",
 		gap = 6,
 		padding = 8,
 		fill = "surface_container/0.95",
 	}, {
 		ui.label({ text = STR.title, fontWeight = "bold", color = "primary" }),
-		ui.button({ text = noctalia.tr("editor.split_h"), controlSize = "sm", onClick = function() splitFocused("h") end }),
-		ui.button({ text = noctalia.tr("editor.split_v"), controlSize = "sm", onClick = function() splitFocused("v") end }),
+		ui.button({ text = noctalia.tr("editor.split_h"), controlSize = "sm", tooltip = STR.split_h_tooltip, onClick = function() splitFocused("h") end }),
+		ui.button({ text = noctalia.tr("editor.split_v"), controlSize = "sm", tooltip = STR.split_v_tooltip, onClick = function() splitFocused("v") end }),
 		ui.button({ text = "−", controlSize = "sm", tooltip = noctalia.tr("editor.divider_left_tooltip"), onClick = function() moveDivider(-0.02) end }),
 		ui.button({ text = "+", controlSize = "sm", tooltip = noctalia.tr("editor.divider_right_tooltip"), onClick = function() moveDivider(0.02) end }),
 		ui.slider({
@@ -620,6 +691,16 @@ render = function()
 				render()
 			end,
 		}),
+		ui.label({ text = STR.focus_px .. focusedLabel .. " · " .. focusedPx, color = "on_surface_variant" }),
+	})
+	-- Riga 2: campi dimensione + azioni + key sink.
+	local toolbarRow2 = ui.row({
+		height = 48,
+		align = "center",
+		gap = 6,
+		padding = 8,
+		fill = "surface_container/0.9",
+	}, {
 		-- Campi dimensione (Larghezza × Altezza) della zona focus, nell'unità
 		-- attiva. value = testo iniziale: i campi vengono ricreati (key legata
 		-- a inputKey+unità) così mostrano i valori aggiornati della zona.
@@ -655,11 +736,10 @@ render = function()
 			end,
 		}),
 		ui.button({ text = STR.apply, controlSize = "sm", tooltip = STR.apply_tooltip, onClick = function() applyStoredDims() end }),
-		ui.button({ text = noctalia.tr("editor.merge"), controlSize = "sm", onClick = function() mergeFocused() end }),
-		ui.button({ text = noctalia.tr("editor.delete"), controlSize = "sm", variant = "destructive", onClick = function() deleteFocused() end }),
-		ui.button({ text = noctalia.tr("editor.save"), controlSize = "sm", variant = "primary", onClick = function() save() end }),
-		ui.button({ text = noctalia.tr("editor.cancel"), controlSize = "sm", variant = "ghost", onClick = function() cancel() end }),
-		ui.label({ text = STR.focus_px .. focusedLabel .. " · " .. focusedPx, color = "on_surface_variant" }),
+		ui.button({ text = noctalia.tr("editor.merge"), controlSize = "sm", tooltip = STR.merge_tooltip, onClick = function() mergeFocused() end }),
+		ui.button({ text = noctalia.tr("editor.delete"), controlSize = "sm", variant = "destructive", tooltip = STR.delete_tooltip, onClick = function() deleteFocused() end }),
+		ui.button({ text = noctalia.tr("editor.save"), controlSize = "sm", variant = "primary", tooltip = STR.save_tooltip, onClick = function() save() end }),
+		ui.button({ text = noctalia.tr("editor.cancel"), controlSize = "sm", variant = "ghost", tooltip = STR.cancel_tooltip, onClick = function() cancel() end }),
 		-- Key sink: input focusato, frame nascosto, ricreato a ogni tasto.
 		ui.input({
 			key = "keysink-" .. inputKey,
@@ -670,6 +750,7 @@ render = function()
 			onChange = function(text) onKeyChar(text) end,
 		}),
 	})
+	local toolbar = ui.column({ height = TOOLBAR_H, gap = 0 }, { toolbarRow1, toolbarRow2 })
 
 	-- Zone: ogni zona è un ui.column con size esplicita e translate che
 	-- compensa la posizione di flow dentro l'area sotto la toolbar.
@@ -726,6 +807,18 @@ render = function()
 					text = zoneDimInUnit(z, "w") .. "×" .. zoneDimInUnit(z, "h") .. (unitMode == "px" and STR.px_suffix or "%"),
 					color = "on_surface_variant",
 					fontSize = 12,
+				}),
+				-- Delete col mouse: ui.button è l'unico controllo con onClick
+				-- affidabile e gestisce anche il right-click (onRightClick),
+				-- che le zone come ui.column non hanno (doc declarative-ui:
+				-- onRightClick esiste solo su ui.button). Il pulsante "×"
+				-- elimina questa zona con reflow (niente buchi).
+				ui.button({
+					text = "×",
+					controlSize = "sm",
+					variant = "ghost",
+					tooltip = STR.zone_delete_tooltip,
+					onClick = function() deleteZoneAt(i) end,
 				}),
 			})
 			table.insert(zoneChildren, box)

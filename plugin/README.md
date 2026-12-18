@@ -216,15 +216,30 @@ layout. Le etichette sono chiavi di traduzione in `translations/*.json`
 
 ### Workaround UI documentati
 
-- **Key sink tastiera dell'editor**: le `[[layer]]` non ricevono `onKey` (solo
-  i `[[panel]]` con `capture_keys`). L'editor usa un `ui.input` con
-  `focus = true` e `frameVisible = false` nella toolbar: cattura i tasti
-  stampabili (`s` split H, `S` split V, `d` delete, `m` merge). A ogni tasto
+- **Key sink tastiera dell'editor**: le `[[layer]]` ricevono i tasti solo
+  tramite i controlli focusati (non esiste `onKey` globale per le layer: è
+  solo dei `[[panel]]` con `capture_keys` — tabella lifecycle della doc
+  entries). L'editor usa un `ui.input` con `focus = true` e
+  `frameVisible = false` nella toolbar: cattura i tasti stampabili (`s`
+  split H, `S` split V, `d` delete con reflow, `m` merge). A ogni tasto
   l'input viene ricreato con una `key` nuova così non accumula testo e
-  ri-cattura il focus (pattern documentato: il focus si prende una sola volta,
-  alla creazione, e serve una key nuova per rifocalizzare). Le frecce non sono
-  stampabili: il divisore si muove con lo `ui.slider` e i pulsanti −/+ della
-  toolbar.
+  ri-cattura il focus (pattern documentato: il focus si prende una sola
+  volta, alla creazione, e serve una key nuova per rifocalizzare). Le frecce
+  non sono stampabili: il divisore si muove con lo `ui.slider` e i pulsanti
+  −/+ della toolbar. **Esc**: non è un tasto stampabile (utf32=0) e il
+  runtime dei controlli lo scarta prima del key sink (`input.cpp`: "Ignore
+  non-text keys that aren't handled below"); l'editor lo gestisce in modo
+  difensivo se arriva come carattere `\27`, altrimenti l'uscita è il
+  pulsante Cancel (limite di piattaforma Noctalia 5.8.0, non del plugin).
+- **Delete senza buchi**: dopo una cancellazione le zone rimanenti vengono
+  ri-tesellate a griglia (`reflowZones` in `editor.luau`: 1-2 zone → una
+  riga; altrimenti `rows = ceil(sqrt(n))`, ogni riga tesa su tutta la
+  larghezza), così non esiste mai un'area senza zone.
+- **Delete col mouse**: `onRightClick` esiste solo su `ui.button` (doc
+  declarative-ui), non su `ui.column`/`row`/`box` dove stanno le zone; ogni
+  zona ha quindi un piccolo pulsante "×" (`ui.button`) che la elimina con
+  reflow. Il click sinistro sul corpo della zona focus quella zona
+  (`onClick` del `ui.column`).
 - **Posizionamento assoluto delle zone**: il sistema `ui.*` è flexbox; ogni
   zona è un `ui.column` con size esplicita e `translateX`/`translateY` che
   compensa la posizione di flow (somma delle altezze precedenti).
@@ -232,9 +247,9 @@ layout. Le etichette sono chiavi di traduzione in `translations/*.json`
   show e tick di 2 s), quindi il cambio tema shell si riflette senza riavvio.
 - **Preview dell'editor**: le zone sono disegnate in frazioni della usable
   area mappate sui pixel logici dell'output (`noctalia.outputs()`); la toolbar
-  occupa i primi 56 px in flow, quindi la preview ha un offset di 56 px
-  rispetto alla posizione reale a schermo (le geometrie definitive sono
-  calcolate dal daemon).
+  (due righe da 48 px, totale 96 px) occupa i primi 96 px in flow, quindi la
+  preview ha un offset di 96 px rispetto alla posizione reale a schermo (le
+  geometrie definitive sono calcolate dal daemon).
 
 ## Debug
 

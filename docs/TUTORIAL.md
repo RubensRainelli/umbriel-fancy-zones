@@ -39,6 +39,8 @@ Verify everything works: `fzctl ping` should answer `pong` in under 100 ms.
 Click the **layout** icon in the Noctalia bar to open the control panel. From
 there you can: pick the layout for the current workspace, apply a default
 preset, change the workspace mode, and open the visual editor.
+The panel scrolls, so every control — including the **Editor visuale** button —
+is always reachable even on short screens.
 
 ![Widget and panel](images/widget-panel.svg)
 
@@ -57,9 +59,15 @@ custom layout:
 
 - **Split** a zone horizontally (`s`) or vertically (`Shift+S`).
 - **Drag the dividers** (the round handles) to resize zones.
-- **Merge** two zones (`m`) or **delete** one (`d`).
+- **Merge** two zones (`m`) or **delete** one: press `d` or click the **×**
+  button on the zone. After a delete the remaining zones automatically
+  re-tile into a gap-free grid (no empty space is left behind).
 - Type sizes in **%** or **px** — the editor shows the real pixel size live.
-- **Save** to keep the layout, or **Cancel** to discard it.
+- **Save** to keep the layout, or **Cancel** to discard it. The toolbar spans
+  two rows (96 px total) so all controls are visible, each with a tooltip.
+  Note: on Noctalia 5.8.0 layers only receive keys through focused controls,
+  and `Esc` is discarded by the control runtime before reaching the editor —
+  the guaranteed way out is the **Cancel** button.
 
 ![Zone editor](images/editor.svg)
 

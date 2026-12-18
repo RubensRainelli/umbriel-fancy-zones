@@ -46,6 +46,8 @@ Verifica che tutto funzioni: `fzctl ping` deve rispondere `pong` in meno di
 Clicca l'icona **layout** nella barra di Noctalia per aprire il pannello di
 controllo. Da lì puoi: scegliere il layout del workspace attuale, applicare un
 preset di default, cambiare la modalità workspace e aprire l'editor visuale.
+Il pannello scorre (scroll), quindi tutti i controlli — incluso il bottone
+**Editor visuale** — sono sempre raggiungibili anche su schermi bassi.
 
 ![Widget e pannello](images/widget-panel.svg)
 
@@ -64,10 +66,17 @@ un layout personalizzato:
 
 - **Dividi** una zona in orizzontale (`s`) o verticale (`Shift+S`).
 - **Trascina i divisori** (le maniglie tonde) per ridimensionare le zone.
-- **Unisci** due zone (`m`) o **elimina** una (`d`).
+- **Unisci** due zone (`m`) o **elimina** una: premi `d` oppure clicca il
+  pulsante **×** sulla zona. Dopo una cancellazione le zone rimanenti si
+  ri-tesellano automaticamente a griglia, senza lasciare spazi vuoti.
 - Digita le dimensioni in **%** o **px** — l'editor mostra le dimensioni reali
   in pixel in tempo reale.
-- **Salva** per conservare il layout, oppure **Annulla** per scartarlo.
+- **Salva** per conservare il layout, oppure **Annulla** per scartarlo. La
+  toolbar occupa due righe (96 px in totale) così tutti i controlli sono
+  visibili, ognuno con il proprio tooltip. Nota: su Noctalia 5.8.0 le layer
+  ricevono i tasti solo tramite controlli focusati, e `Esc` viene scartato dal
+  runtime dei controlli prima di arrivare all'editor — l'uscita garantita è il
+  pulsante **Annulla**.
 
 ![Editor delle zone](images/editor.svg)
 

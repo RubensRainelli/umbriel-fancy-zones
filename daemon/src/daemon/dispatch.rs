@@ -51,6 +51,7 @@ fn dispatch_inner(d: &Daemon, req: &Value, cmd: &str) -> Value {
         "layout.next" => layoutcmd::handle_layout_next(d, req),
         "layout.prev" => layoutcmd::handle_layout_prev(d, req),
         "layout.apply" => layoutcmd::handle_layout_apply(d, req),
+        "layout.delete" => layoutcmd::handle_layout_delete(d, req),
         "overlay.show" => overlay::handle_overlay_show(d, req),
         "overlay.hide" => overlay::handle_overlay_hide(d, req),
         "overlay.toggle" => overlay::handle_overlay_toggle(d, req),

@@ -4,7 +4,7 @@
 
 **[Italiano](README.it.md)**
 
-<video src="docs/images/demo.mp4" autoplay loop muted playsinline width="640" controls></video>
+<video src="https://raw.githubusercontent.com/RubensRainelli/umbriel-fancy-zones/main/docs/images/demo.mp4" autoplay loop muted playsinline width="640" controls></video>
 
 FancyZones-style window snapping for your Wayland desktop — snap windows into
 zones with a hotkey, a bar widget, or a click, and design your own layouts with

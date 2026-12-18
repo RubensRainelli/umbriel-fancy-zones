@@ -1109,9 +1109,10 @@ render = function()
 	-- applicati da applyUsableAreaMargins), altrimenti l'output logico.
 	-- usableW/usableH implementano già questo fallback.
 	local ow, oh = usableW(), usableH()
-	local areaH = oh - TOOLBAR_H
+	local areaH = oh
 
-	-- Toolbar (primo figlio in flow: occupa i primi TOOLBAR_H px).
+	-- Toolbar (ULTIMO figlio: z-order sopra le zone → cliccabile; translateY
+	-- la riporta a y=0 nonostante il flow la metta in fondo).
 	local focused = zones[focusedIndex]
 	local primary = noctalia.getColor("primary") or "#4f9dde"
 
@@ -1127,6 +1128,7 @@ render = function()
 		gap = 4,
 		padding = 2,
 		fill = "surface_container/0.95",
+		translateY = -(usableH() - TOOLBAR_H),
 	}, {
 		ui.label({ text = STR.title, fontWeight = "bold", color = "primary" }),
 		ui.button({ text = noctalia.tr("editor.split_h"), controlSize = "sm", tooltip = STR.split_h_tooltip, onClick = function() splitFocused("h") end }),
@@ -1245,9 +1247,9 @@ render = function()
 				key = "zone-" .. tostring(z.id or i),
 				width = zw,
 				height = zh,
-				translateX = zx,
-				translateY = zy - flowY,
-				fill = fillHex,
+			translateX = zx,
+			translateY = zy - flowY,
+			fill = fillHex,
 				border = primary,
 				borderWidth = bw,
 				align = "center",
@@ -1410,11 +1412,12 @@ render = function()
 		placeholder = "",
 		onChange = function(text) onKeyChar(text) end,
 	})
-	-- FIX toolbar invisibile: la toolbar è il PRIMO figlio in flow (nessun
-	-- translateY, posizione naturale y=0). zonesContainer (flexGrow=1) e il
-	-- pixelStream che contiene partono quindi SOTTO la toolbar (y=TOOLBAR_H):
-	-- il pixelStream non la copre più e i click sui bottoni funzionano.
-	layer.render(ui.column({ align = "start" }, { toolbar, zonesContainer, keySink }))
+	-- FIX toolbar invisibile: la toolbar è l'ULTIMO figlio (z-order sopra →
+	-- cliccabile) ma il flow la mette in fondo (flexGrow=1 di zonesContainer).
+	-- translateY = -(usableH() - TOOLBAR_H) la riporta a y=0. zonesContainer è
+	-- il PRIMO figlio (parte da y=0); le zone usano translateY = zy - flowY
+	-- (senza -TOOLBAR_H) per il posizionamento assoluto.
+	layer.render(ui.column({ align = "start" }, { zonesContainer, toolbar, keySink }))
 end
 
 -- ---------------------------------------------------------------------------

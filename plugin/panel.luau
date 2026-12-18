@@ -32,8 +32,8 @@
 --   e. Nuovo layout                  → bottone nel footer, SEMPRE visibile;
 --      apre `editor.open` senza layoutId (modalità creazione).
 --   f. Right-click su layout personale → `panel.openContextMenu` nativo
---      (Modifica; Elimina disabilitato: il daemon non espone un comando
---      di eliminazione — vedi dispatch.rs, nessun layout.delete).
+--      (Modifica; Elimina → daemon `layout.delete`, che rimuove il layout
+--      da custom-layouts.json e dal registry, poi ricarica la lista).
 --
 -- Il pannello NON possiede stato: layout e stato attivo vengono riletti dal
 -- daemon a ogni apertura (mailbox, transport.luau); le uniche variabili
@@ -139,6 +139,23 @@ local function applyLayout(layoutId, perWorkspace)
 	end)
 end
 
+--- Elimina un layout personalizzato (daemon `layout.delete`): il layout
+--- sparisce da custom-layouts.json e dal registry; lista e card "layout
+--- attivo" vengono ricaricate subito dopo.
+local function deleteLayout(layoutId)
+	if type(layoutId) ~= "string" or layoutId == "" then
+		return
+	end
+	Transport.request("layout.delete", { layoutId = layoutId }, function(resp)
+		if type(resp) == "table" and resp.err then
+			noctalia.notifyError("Umbriel FancyZones", noctalia.tr("panel.delete_error", { error = tostring(resp.err) }))
+		else
+			requestLayouts()
+			requestStatus()
+		end
+	end)
+end
+
 --- Modalità workspace via IPC diretto di Umbriel (nessuno stato nel plugin).
 local function setWorkspaceMode(value)
 	if type(value) ~= "string" or not MODE_SET[value] then
@@ -175,10 +192,9 @@ end
 function onLayoutMenuAction(actionId, layoutId)
 	if actionId == "edit" then
 		openEditor(layoutId)
+	elseif actionId == "delete" then
+		deleteLayout(layoutId)
 	end
-	-- "delete" è presente nel menu ma enabled=false: il daemon non espone
-	-- alcun comando per eliminare i layout (dispatch.rs: nessun layout.delete;
-	-- il registry legge custom-layouts.json solo all'avvio, nessun watcher).
 end
 
 -- ---------------------------------------------------------------------------
@@ -261,7 +277,7 @@ render = function()
 							{ kind = "header", label = tostring(l.name or l.id) },
 							{ id = "edit", label = noctalia.tr("panel.menu_edit") },
 							{ kind = "separator" },
-							{ id = "delete", label = noctalia.tr("panel.menu_delete_unavailable"), enabled = false },
+							{ id = "delete", label = noctalia.tr("panel.menu_delete") },
 						},
 						onActivate = "onLayoutMenuAction",
 						context = tostring(l.id),

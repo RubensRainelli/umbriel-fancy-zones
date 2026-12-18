@@ -29,7 +29,7 @@ fzctl — CLI del daemon umbriel-fz (Noctalia-Umbriel FancyZones)
 Uso: fzctl <comando> [argomenti] [--flag valore] [--json]
   daemon | ping | status [--json] | cycle-next | cycle-prev [--window <id>]
   snap [--zone <id>] [--zones <a,b,c>] [--window <id>] [--output <nome>]
-  layout list [--json] | show <layout-id> [--json] | next | prev [--output <nome>] | apply <layout-id> [--output <nome>] [--workspace <nome>]
+  layout list [--json] | show <layout-id> [--json] | next | prev [--output <nome>] | apply <layout-id> [--output <nome>] [--workspace <nome>] | delete <layout-id>
   overlay show | hide | toggle [--output <nome>]
   editor open [--layout <layout-id>] | save --file <path> | cancel
   rules list [--json] | set <app-id> --layout <id> [--zone <id>] [--workspace <nome>] [--output <nome>] [--auto-apply] | remove <app-id>
@@ -112,6 +112,7 @@ fn build_request(head: &str, a: &Args) -> (String, Value) {
             "next" => ("layout.next".into(), opt(a, "output")),
             "prev" => ("layout.prev".into(), opt(a, "output")),
             "apply" => { let mut p = json!({ "layoutId": a.pos_at(1, "<layout-id>") }); put_flags(&mut p, a, &["output", "workspace"]); ("layout.apply".into(), p) }
+            "delete" => ("layout.delete".into(), json!({ "layoutId": a.pos_at(1, "<layout-id>") })),
             other => die(&format!("azione layout sconosciuta: {}", other)),
         },
         "overlay" => match act.as_str() {

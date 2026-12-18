@@ -98,6 +98,45 @@ impl LayoutDef {
     pub fn to_json(&self) -> Value {
         serde_json::to_value(self).unwrap_or(Value::Null)
     }
+
+    /// Serializzazione nel formato FLAT dello schema (type: "grid"|"canvas"
+    /// come stringa, rows/columns/rowWeights/columnWeights/zones al top
+    /// level): è il formato che `validate_layout_value` (e il loader
+    /// all'avvio) accetta. Usato SOLO per la persistenza (`customs_json`);
+    /// `to_json` invece produce la forma serde taggata (`type: {grid:{...}}`),
+    /// voluta dai payload verso il plugin (editor.open, layout.show).
+    pub fn to_flat_json(&self) -> Value {
+        let mut v = match &self.kind {
+            LayoutKind::Grid { rows, columns, row_weights, column_weights } => {
+                let mut g = json!({
+                    "type": "grid",
+                    "rows": rows,
+                    "columns": columns,
+                });
+                if !row_weights.is_empty() {
+                    g["rowWeights"] = json!(row_weights);
+                }
+                if !column_weights.is_empty() {
+                    g["columnWeights"] = json!(column_weights);
+                }
+                g
+            }
+            LayoutKind::Canvas { zones } => json!({ "type": "canvas", "zones": zones }),
+        };
+        if let Some(obj) = v.as_object_mut() {
+            obj.insert("id".into(), json!(self.id));
+            obj.insert("name".into(), json!(self.name));
+            obj.insert(
+                "spacing".into(),
+                json!({ "around": self.spacing.around, "between": self.spacing.between }),
+            );
+            if let Some(m) = &self.monitor {
+                obj.insert("monitor".into(), json!(m));
+            }
+            obj.insert("source".into(), json!(self.source));
+        }
+        v
+    }
 }
 
 /// Layout built-in con id riservati.
@@ -177,6 +216,20 @@ impl LayoutRegistry {
         Ok(())
     }
 
+    /// Rimuove un layout custom per id (`layout.delete`). Errore se l'id
+    /// non corrisponde a nessun layout custom: i built-in non sono in
+    /// `customs` (upsert_custom rifiuta gli id riservati) e quindi non
+    /// sono eliminabili.
+    pub fn remove_custom(&mut self, id: &str) -> Result<LayoutDef, String> {
+        match self.customs.iter().position(|l| l.id == id) {
+            Some(idx) => Ok(self.customs.remove(idx)),
+            None => Err(format!(
+                "layout '{}' non eliminabile: non è un layout custom (built-in riservati o inesistente)",
+                id
+            )),
+        }
+    }
+
     /// Indice del layout corrente per `current_id` (per next/prev con wrap).
     pub fn index_of(&self, current_id: Option<&str>) -> Option<usize> {
         let cur = current_id?;
@@ -211,7 +264,12 @@ impl LayoutRegistry {
 
     /// Serializza i custom per la persistenza (custom-layouts.json).
     pub fn customs_json(&self) -> Value {
-        json!({ "version": 1, "layouts": self.customs })
+        // Formato FLAT dello schema (vedi LayoutDef::to_flat_json): il
+        // loader all'avvio (validate_layout_value) accetta solo quello.
+        json!({
+            "version": 1,
+            "layouts": self.customs.iter().map(|l| l.to_flat_json()).collect::<Vec<_>>(),
+        })
     }
 }
 
@@ -355,9 +413,41 @@ pub fn parse_custom_layouts_doc(doc: &Value) -> Result<Vec<LayoutDef>, String> {
         .ok_or("custom-layouts.json: campo 'layouts' mancante")?;
     let mut out = Vec::new();
     for lv in layouts {
-        out.push(validate_layout_value(lv)?);
+        out.push(validate_layout_value(&normalize_layout_value(lv))?);
     }
     Ok(out)
+}
+
+/// Normalizza un layout custom nel formato flat atteso da
+/// `validate_layout_value`. Accetta anche la forma serde taggata
+/// (`"type": {"grid": {...}}` / `"type": {"canvas": {...}}`), che versioni
+/// precedenti del daemon scrivevano in custom-layouts.json: viene
+/// convertita in flat (type stringa + campi del body al top level, con
+/// row_weights/column_weights → rowWeights/columnWeights).
+fn normalize_layout_value(v: &Value) -> Value {
+    let tagged = match v.get("type").and_then(|t| t.as_object()) {
+        Some(obj) => obj,
+        None => return v.clone(),
+    };
+    let Some((kind_name, body)) = tagged.iter().next() else {
+        return v.clone();
+    };
+    let mut out = v.clone();
+    if let Some(obj) = out.as_object_mut() {
+        obj.remove("type");
+    }
+    if let Some(body_obj) = body.as_object() {
+        for (k, val) in body_obj {
+            let key = match (kind_name.as_str(), k.as_str()) {
+                ("grid", "row_weights") => "rowWeights",
+                ("grid", "column_weights") => "columnWeights",
+                _ => k.as_str(),
+            };
+            out[key] = val.clone();
+        }
+    }
+    out["type"] = json!(kind_name);
+    out
 }
 
 /// Mappa app_id → ultima zona/layout (history) e regole autoApply.
@@ -594,5 +684,95 @@ mod tests {
             Some("grid-3x3".into())
         );
         assert_eq!(resolve_binding(&bindings, None, None, None), None);
+    }
+
+    #[test]
+    fn customs_json_roundtrip_flat() {
+        let mut reg = LayoutRegistry::new();
+        reg.upsert_custom(
+            validate_layout_value(&serde_json::json!({
+                "id": "custom-a", "name": "A", "type": "grid", "rows": 2, "columns": 2,
+                "rowWeights": [0.6, 0.4], "spacing": { "around": 8, "between": 4 }
+            }))
+            .unwrap(),
+        )
+        .unwrap();
+        reg.upsert_custom(
+            validate_layout_value(&serde_json::json!({
+                "id": "custom-c", "name": "C", "type": "canvas",
+                "zones": [
+                    { "id": "left", "unit": "fraction", "x": 0, "y": 0, "w": 0.5, "h": 1 },
+                    { "id": "right", "unit": "fraction", "x": 0.5, "y": 0, "w": 0.5, "h": 1 }
+                ]
+            }))
+            .unwrap(),
+        )
+        .unwrap();
+        let doc = reg.customs_json();
+        // Il file deve essere nel formato flat dello schema.
+        let layouts = doc.get("layouts").and_then(|x| x.as_array()).unwrap();
+        assert_eq!(layouts[0].get("type").and_then(|t| t.as_str()), Some("grid"));
+        assert_eq!(
+            layouts[0].get("rowWeights").and_then(|w| w.as_array()).map(|a| a.len()),
+            Some(2)
+        );
+        assert_eq!(layouts[1].get("type").and_then(|t| t.as_str()), Some("canvas"));
+        // Round-trip: il documento scritto deve essere rileggibile dal loader.
+        let back = parse_custom_layouts_doc(&doc).unwrap();
+        assert_eq!(back.len(), 2);
+        assert_eq!(back[0].id, "custom-a");
+        assert_eq!(back[0].spacing.around, 8);
+        assert_eq!(back[1].id, "custom-c");
+        assert_eq!(back[1].zone_count(), 2);
+    }
+
+    #[test]
+    fn normalize_accetta_forma_taggata() {
+        // Forma serde taggata (scritta da versioni precedenti del daemon):
+        // deve essere convertita in flat e validata.
+        let tagged = serde_json::json!({
+            "id": "legacy-canvas", "name": "Legacy",
+            "type": { "canvas": { "zones": [
+                { "id": "z", "unit": "fraction", "x": 0, "y": 0, "w": 1, "h": 1 }
+            ] } },
+            "spacing": { "around": 0, "between": 0 }
+        });
+        let def = validate_layout_value(&normalize_layout_value(&tagged)).unwrap();
+        assert_eq!(def.id, "legacy-canvas");
+        assert_eq!(def.zone_count(), 1);
+        let tagged_grid = serde_json::json!({
+            "id": "legacy-grid", "name": "Legacy grid",
+            "type": { "grid": { "rows": 2, "columns": 2, "row_weights": [0.5, 0.5], "column_weights": [] } }
+        });
+        let def2 = validate_layout_value(&normalize_layout_value(&tagged_grid)).unwrap();
+        assert_eq!(def2.zone_count(), 4);
+        // Forma flat: invariata.
+        let flat = serde_json::json!({
+            "id": "flat-ok", "name": "F", "type": "grid", "rows": 1, "columns": 1
+        });
+        let def3 = validate_layout_value(&normalize_layout_value(&flat)).unwrap();
+        assert_eq!(def3.id, "flat-ok");
+    }
+
+    #[test]
+    fn remove_custom_ok_e_errore() {
+        let mut reg = LayoutRegistry::new();
+        reg.upsert_custom(
+            validate_layout_value(&serde_json::json!({
+                "id": "custom-a", "name": "A", "type": "grid", "rows": 2, "columns": 2
+            }))
+            .unwrap(),
+        )
+        .unwrap();
+        let removed = reg.remove_custom("custom-a").unwrap();
+        assert_eq!(removed.id, "custom-a");
+        assert!(reg.get("custom-a").is_none());
+        // Built-in: non in customs → errore.
+        assert!(reg.remove_custom("grid-2x2").is_err());
+        // Già rimosso → errore.
+        assert!(reg.remove_custom("custom-a").is_err());
+        // Dopo la rimozione il file persistito non lo contiene più.
+        let doc = reg.customs_json();
+        assert!(parse_custom_layouts_doc(&doc).unwrap().is_empty());
     }
 }

@@ -19,7 +19,7 @@
 //! layoutId, persistono `applied-layouts.json` e pushano `layout.changed`.
 
 use super::{err, str_field, Daemon, R};
-use crate::layout::{resolve_binding, Binding, LayoutDef, LayoutKind};
+use crate::layout::{resolve_binding, Binding, LayoutDef, LayoutKind, LayoutSource};
 use crate::store::{self, Store};
 use serde_json::{json, Value};
 use std::time::Duration;
@@ -264,4 +264,61 @@ pub fn handle_layout_apply(d: &Daemon, req: &Value) -> Value {
         "output": output,
         "workspace": workspace,
     })))
+}
+
+/// `layout delete <layout-id>`: elimina un layout personalizzato.
+/// Rimozione dal registry + riscrittura atomica di custom-layouts.json
+/// (formato flat dello schema, vedi LayoutDef::to_flat_json). I built-in
+/// non sono eliminabili; i binding (applied-layouts.json) che puntavano
+/// al layout eliminato vengono rimossi, così lo stato non resta dangling.
+pub fn handle_layout_delete(d: &Daemon, req: &Value) -> Value {
+    let id = match str_field(req, "layoutId").or_else(|| str_field(req, "id")) {
+        Some(id) => id,
+        None => return wrap(Err(err("internal", "layout delete: manca layoutId"))),
+    };
+    // Verifica esistenza + origine prima di rimuovere.
+    {
+        let reg = d.registry.lock().unwrap_or_else(|e| e.into_inner());
+        match reg.get(&id) {
+            None => {
+                return wrap(Err(err(
+                    "unknown-layout",
+                    format!("layout '{}' inesistente", id),
+                )))
+            }
+            Some(l) if l.source != LayoutSource::Custom => {
+                return wrap(Err(err(
+                    "internal",
+                    format!("layout '{}' è built-in: i built-in non sono eliminabili", id),
+                )))
+            }
+            Some(_) => {}
+        }
+    }
+    // Rimozione dal registry + persistenza atomica del file.
+    {
+        let mut reg = d.registry.lock().unwrap_or_else(|e| e.into_inner());
+        if let Err(e) = reg.remove_custom(&id) {
+            return wrap(Err(err("internal", e)));
+        }
+        let doc = reg.customs_json();
+        if let Err(e) = Store::write_json_atomic(&d.store.config_path("custom-layouts.json"), &doc)
+        {
+            return wrap(Err(err("internal", e)));
+        }
+    }
+    // Binding dangling: se qualche binding puntava al layout eliminato,
+    // rimuoverlo (resolve_binding cadrà sulla specificità successiva).
+    {
+        let mut st = d.st.lock().unwrap_or_else(|e| e.into_inner());
+        let before = st.bindings.len();
+        st.bindings.retain(|b| b.layout_id != id);
+        if st.bindings.len() != before {
+            let bindings = st.bindings.clone();
+            if let Err(e) = persist_bindings(d, &bindings) {
+                return wrap(Err(err("internal", e)));
+            }
+        }
+    }
+    wrap(Ok(json!({ "deleted": true, "layoutId": id })))
 }

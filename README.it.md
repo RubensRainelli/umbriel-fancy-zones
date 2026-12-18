@@ -4,7 +4,7 @@
 
 **[English](README.md)**
 
-<video src="docs/images/demo.mp4" autoplay loop muted playsinline width="640" controls></video>
+<video src="https://raw.githubusercontent.com/RubensRainelli/umbriel-fancy-zones/main/docs/images/demo.mp4" autoplay loop muted playsinline width="640" controls></video>
 
 Snapping di finestre stile FancyZones per il tuo desktop Wayland — aggancia
 le finestre in zone con una scorciatoia da tastiera, un widget nella barra o
